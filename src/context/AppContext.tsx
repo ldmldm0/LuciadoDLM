@@ -1,0 +1,1045 @@
+"use client";
+
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  AICallRecord,
+  ActivityMovement,
+  AgentConfig,
+  AuthSession,
+  BusinessProfileConfig,
+  DailyUsagePoint,
+  IndustryDataset,
+  IndustryKey,
+  OmnichannelConversation,
+  ProviderConsumptionBreakdown,
+  RechargeRecord,
+  RestaurantTable,
+  SuperadminClientOrg,
+  TableReservation,
+  TeamMember,
+  TeamMemberRole,
+} from "@/types/schema";
+import {
+  INDUSTRY_DATASETS,
+  INITIAL_RECHARGE_HISTORY,
+  INITIAL_SUPERADMIN_CLIENTS,
+} from "@/data/industryData";
+import {
+  INITIAL_RESTAURANT_TABLES,
+  RESERVATION_TIME_SLOTS,
+} from "@/data/restaurantTablesData";
+import {
+  DEMO_SESSION_PROFILES,
+  clearStoredDemoSession,
+  isValidIndustry,
+  readStoredDemoSession,
+  writeStoredDemoSession,
+} from "@/lib/demoAuth";
+
+interface AppContextType {
+  // Authentication & Roles (100% client-side localStorage: nexa_demo_session)
+  session: AuthSession | null;
+  authHydrated: boolean;
+  restoreSessionFromStorage: () => AuthSession | null;
+  loginDemoSession: (industry: IndustryKey) => AuthSession;
+  loginWithCredentials: (
+    email: string,
+    password: string
+  ) => { session: AuthSession; redirectPath: string };
+  logout: () => void;
+
+  // Dynamic Live Industry Switcher ("Modo Demo Rubro")
+  activeIndustry: IndustryKey;
+  setActiveIndustry: (industry: IndustryKey) => void;
+  currentDataset: IndustryDataset;
+
+  // Global White-Label & Business Config
+  brandName: string;
+  setBrandName: (name: string) => void;
+  businessConfig: BusinessProfileConfig;
+  updateBusinessConfig: (partial: Partial<BusinessProfileConfig>) => void;
+  assistantActive: boolean;
+  setAssistantActive: (active: boolean) => void;
+
+  // Prepaid Balance & Billing (Stripe Checkout simulation)
+  prepaidBalanceUsd: number;
+  setPrepaidBalanceUsd: (val: number) => void;
+  rechargeBalance: (amountUsd: number, cardLast4?: string) => void;
+  rechargeHistory: RechargeRecord[];
+  isRechargeModalOpen: boolean;
+  rechargePresetAmount: number;
+  openRechargeModal: (presetAmount?: number) => void;
+  closeRechargeModal: () => void;
+
+  // Dashboard Metrics & Live Simulator
+  dailyUsage: DailyUsagePoint[];
+  movements: ActivityMovement[];
+  consumptionBreakdown: ProviderConsumptionBreakdown[];
+  simulateIncomingInteraction: (type: "whatsapp" | "call") => void;
+
+  // Specialized Restaurant Tables & Strict Time-Block Reservations
+  restaurantTables: RestaurantTable[];
+  allowAIBackupTables: boolean;
+  setAllowAIBackupTables: (allow: boolean) => void;
+  reserveRestaurantTable: (
+    tableId: string,
+    reservation: TableReservation,
+    markAsOccupied?: boolean
+  ) => void;
+  releaseRestaurantTable: (tableId: string) => void;
+  markTableOccupied: (tableId: string) => void;
+
+  // 3-Column Integrated Inbox & Interactive AI Chatbot Simulator
+  conversations: OmnichannelConversation[];
+  typingConversationId: string | null;
+  toggleConversationAI: (conversationId: string) => void;
+  sendChatMessage: (conversationId: string, text: string) => void;
+  updateConversationNotes: (conversationId: string, notes: string) => void;
+
+  // AI Voice Calls & Transcript Drawer
+  calls: AICallRecord[];
+  selectedCallForDrawer: AICallRecord | null;
+  openCallDrawer: (call: AICallRecord) => void;
+  closeCallDrawer: () => void;
+
+  // AI Agent Prompt, Schedule & Tone Config
+  agentConfig: AgentConfig;
+  saveAgentConfig: (config: AgentConfig) => void;
+  resetAgentConfigToDefault: () => void;
+
+  // Team & Multi-User Management (Owner + Sub-users @ $10/mo)
+  teamMembers: TeamMember[];
+  addTeamMember: (member: {
+    name: string;
+    email: string;
+    role: Exclude<TeamMemberRole, "Owner">;
+    channels: string[];
+  }) => void;
+  toggleTeamMemberStatus: (memberId: string) => void;
+  updateTeamMemberRole: (
+    memberId: string,
+    role: Exclude<TeamMemberRole, "Owner">
+  ) => void;
+  removeTeamMember: (memberId: string) => void;
+
+  // Superadmin Multi-Tenant Client Organizations
+  superadminClients: SuperadminClientOrg[];
+  toggleClientOrgStatus: (orgId: string) => void;
+  updateClientOrgTechConfig: (
+    orgId: string,
+    updates: Partial<SuperadminClientOrg>
+  ) => void;
+  addClientOrg: (
+    newOrg: Omit<
+      SuperadminClientOrg,
+      "id" | "ownerId" | "createdAt" | "lastWebhookPing"
+    >
+  ) => void;
+
+  // UI Toasts
+  toastMessage: string | null;
+  showToast: (msg: string) => void;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<AuthSession | null>(null);
+  const [authHydrated, setAuthHydrated] = useState<boolean>(false);
+  const [activeIndustry, setActiveIndustryState] =
+    useState<IndustryKey>("clinica");
+
+  const [datasetsByIndustry, setDatasetsByIndustry] = useState<
+    Record<IndustryKey, IndustryDataset>
+  >(() => structuredClone(INDUSTRY_DATASETS));
+
+  const [brandName, setBrandName] = useState<string>("NexaAI Cloud");
+  const [assistantActive, setAssistantActive] = useState<boolean>(true);
+  const [prepaidBalanceUsd, setPrepaidBalanceUsd] = useState<number>(18.4);
+  const [rechargeHistory, setRechargeHistory] = useState<RechargeRecord[]>(
+    INITIAL_RECHARGE_HISTORY
+  );
+
+  // Specialized Restaurant Tables State
+  const [restaurantTables, setRestaurantTables] = useState<RestaurantTable[]>(
+    () => structuredClone(INITIAL_RESTAURANT_TABLES)
+  );
+  const [allowAIBackupTables, setAllowAIBackupTablesState] =
+    useState<boolean>(false);
+
+  // Typing indicator for 1-second fictitious AI chatbot simulator
+  const [typingConversationId, setTypingConversationId] = useState<
+    string | null
+  >(null);
+
+  // Keep latest tables & industry refs for async 1-sec bot responses
+  const tablesRef = useRef<RestaurantTable[]>(restaurantTables);
+  tablesRef.current = restaurantTables;
+  const allowBackupRef = useRef<boolean>(allowAIBackupTables);
+  allowBackupRef.current = allowAIBackupTables;
+
+  // Hydrate persisted session from localStorage ("nexa_demo_session") on client mount
+  useEffect(() => {
+    const stored = readStoredDemoSession();
+    if (stored) {
+      setSession(stored);
+      if (isValidIndustry(stored.defaultIndustry)) {
+        setActiveIndustryState(stored.defaultIndustry);
+      }
+    }
+    setAuthHydrated(true);
+  }, []);
+
+  const restoreSessionFromStorage = (): AuthSession | null => {
+    const stored = readStoredDemoSession();
+    if (stored) {
+      setSession(stored);
+      if (isValidIndustry(stored.defaultIndustry)) {
+        setActiveIndustryState(stored.defaultIndustry);
+      }
+      setAuthHydrated(true);
+    }
+    return stored;
+  };
+
+  const persistSession = (next: AuthSession | null) => {
+    if (next) {
+      writeStoredDemoSession(next);
+      setSession(next);
+      setAuthHydrated(true);
+    } else {
+      clearStoredDemoSession();
+      setSession(null);
+    }
+  };
+
+  const persistIndustry = (industry: IndustryKey) => {
+    setActiveIndustryState(industry);
+    const current = readStoredDemoSession();
+    if (current) {
+      const updated: AuthSession = { ...current, defaultIndustry: industry };
+      writeStoredDemoSession(updated);
+      setSession(updated);
+    }
+  };
+
+  // Per-industry business technical settings
+  const [businessSettingsMap, setBusinessSettingsMap] = useState<
+    Record<IndustryKey, BusinessProfileConfig>
+  >(() => {
+    const buildConfig = (key: IndustryKey): BusinessProfileConfig => {
+      const ds = INDUSTRY_DATASETS[key];
+      return {
+        brandName: "NexaAI Cloud",
+        brandSubtitle: "SaaS Omnicanal IA",
+        businessName: ds.businessName,
+        taxId: "B-84920115",
+        address: ds.address,
+        timezone: "America/Mexico_City (GMT-6)",
+        specialty: ds.specialty,
+        whatsappConnected: true,
+        whatsappPhone: ds.whatsappPhone,
+        whatsappBusinessId: `WABA-${key.toUpperCase()}-9081`,
+        voiceLineStatus: "Desvío activo",
+        voiceVirtualNumber: "+1 (305) 555-0192 (Línea Virtual)",
+        voiceForwardFrom: ds.whatsappPhone,
+        lowBalanceThresholdUsd: 5.0,
+        lowBalanceWhatsappAlert: true,
+        lowBalanceNotifyPhone: ds.whatsappPhone,
+        n8nWebhookUrl: `https://n8n.plataforma-ia.com/webhook/org_${key}_demo`,
+        chatwootInboxUrl: `https://crm.plataforma-ia.com/app/accounts/${key}/inbox`,
+      };
+    };
+    return {
+      clinica: buildConfig("clinica"),
+      restaurante: buildConfig("restaurante"),
+      barberia: buildConfig("barberia"),
+      inmobiliaria: buildConfig("inmobiliaria"),
+    };
+  });
+
+  const [superadminClients, setSuperadminClients] = useState<
+    SuperadminClientOrg[]
+  >(INITIAL_SUPERADMIN_CLIENTS);
+
+  const [isRechargeModalOpen, setIsRechargeModalOpen] =
+    useState<boolean>(false);
+  const [rechargePresetAmount, setRechargePresetAmount] = useState<number>(50);
+  const [selectedCallForDrawer, setSelectedCallForDrawer] =
+    useState<AICallRecord | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 4200);
+  };
+
+  // Auth actions
+  const loginDemoSession = (industry: IndustryKey): AuthSession => {
+    const profile = DEMO_SESSION_PROFILES[industry];
+    persistSession(profile);
+    persistIndustry(industry);
+    const ds = datasetsByIndustry[industry];
+    showToast(`Bienvenido a la Demo ${ds.label}: ${ds.businessName}`);
+    return profile;
+  };
+
+  const loginWithCredentials = (
+    email: string,
+    password: string
+  ): { session: AuthSession; redirectPath: string } => {
+    const normalized = email.trim().toLowerCase();
+
+    // Discreet Superadmin activation ONLY when exact admin credentials are typed manually
+    if (normalized === "admin@plataforma.com" && password === "admin123") {
+      const adminSession: AuthSession = {
+        userId: "usr_superadmin_00",
+        organizationId: "org_platform_root",
+        name: "Administrador Global",
+        email: "admin@plataforma.com",
+        role: "superadmin",
+        avatarInitials: "AG",
+        defaultIndustry: "clinica",
+      };
+      persistSession(adminSession);
+      showToast("Acceso administrativo global habilitado.");
+      return { session: adminSession, redirectPath: "/dashboard?tab=superadmin" };
+    }
+
+    if (normalized === "restaurante@demo.com") {
+      const s = loginDemoSession("restaurante");
+      return { session: s, redirectPath: "/dashboard?tab=mesas" };
+    }
+
+    if (normalized === "inmobiliaria@demo.com") {
+      const s = loginDemoSession("inmobiliaria");
+      return { session: s, redirectPath: "/dashboard" };
+    }
+
+    if (normalized === "barberia@demo.com") {
+      const s = loginDemoSession("barberia");
+      return { session: s, redirectPath: "/dashboard" };
+    }
+
+    if (normalized === "clinica@demo.com") {
+      const s = loginDemoSession("clinica");
+      return { session: s, redirectPath: "/dashboard" };
+    }
+
+    // Any other email opens default client demo cleanly
+    const customSession: AuthSession = {
+      userId: "usr_owner_demo_01",
+      organizationId: "org_clinica_sonrisa",
+      name: normalized.split("@")[0] || "Cliente Demo",
+      email: normalized || "clinica@demo.com",
+      role: "client",
+      avatarInitials: (normalized.slice(0, 2) || "CD").toUpperCase(),
+      defaultIndustry: "clinica",
+    };
+    persistSession(customSession);
+    persistIndustry("clinica");
+    showToast(`Sesión iniciada correctamente (${customSession.email}).`);
+    return { session: customSession, redirectPath: "/dashboard" };
+  };
+
+  const logout = () => {
+    persistSession(null);
+    setSelectedCallForDrawer(null);
+    setIsRechargeModalOpen(false);
+    setTypingConversationId(null);
+    showToast("Has cerrado sesión correctamente.");
+  };
+
+  const setActiveIndustry = (industry: IndustryKey) => {
+    persistIndustry(industry);
+    setSelectedCallForDrawer(null);
+    setTypingConversationId(null);
+    const ds = datasetsByIndustry[industry];
+    showToast(`Modo Demo cambiado a ${ds.label}: "${ds.businessName}"`);
+  };
+
+  const currentDataset = datasetsByIndustry[activeIndustry];
+  const businessConfig = {
+    ...businessSettingsMap[activeIndustry],
+    brandName,
+  };
+
+  const updateBusinessConfig = (partial: Partial<BusinessProfileConfig>) => {
+    if (partial.brandName) {
+      setBrandName(partial.brandName);
+    }
+    setBusinessSettingsMap((prev) => ({
+      ...prev,
+      [activeIndustry]: {
+        ...prev[activeIndustry],
+        ...partial,
+      },
+    }));
+    if (partial.businessName) {
+      setDatasetsByIndustry((prev) => ({
+        ...prev,
+        [activeIndustry]: {
+          ...prev[activeIndustry],
+          businessName: partial.businessName!,
+        },
+      }));
+    }
+  };
+
+  const updateIndustryDataset = (
+    industryKey: IndustryKey,
+    updater: (ds: IndustryDataset) => IndustryDataset
+  ) => {
+    setDatasetsByIndustry((prev) => ({
+      ...prev,
+      [industryKey]: updater(prev[industryKey]),
+    }));
+  };
+
+  // Restaurant Tables Actions
+  const setAllowAIBackupTables = (allow: boolean) => {
+    setAllowAIBackupTablesState(allow);
+    showToast(
+      allow
+        ? "Mesas de respaldo (Walk-in) habilitadas para que la IA pueda asignarlas si el salón se llena."
+        : "Regla Walk-in protegida: Las 3 mesas de respaldo quedan bloqueadas solo para clientes sin reserva."
+    );
+  };
+
+  const reserveRestaurantTable = (
+    tableId: string,
+    reservation: TableReservation,
+    markAsOccupied = false
+  ) => {
+    setRestaurantTables((prev) =>
+      prev.map((t) =>
+        t.id === tableId
+          ? {
+              ...t,
+              status: markAsOccupied ? "Ocupada" : "Reservada",
+              reservation,
+            }
+          : t
+      )
+    );
+    const target = tablesRef.current.find((t) => t.id === tableId);
+    showToast(
+      `${target?.label || "Mesa"} bloqueada para ${reservation.guestName} (${reservation.partySize} pers. • ${reservation.timeSlot}).`
+    );
+  };
+
+  const releaseRestaurantTable = (tableId: string) => {
+    const target = tablesRef.current.find((t) => t.id === tableId);
+    setRestaurantTables((prev) =>
+      prev.map((t) =>
+        t.id === tableId
+          ? { ...t, status: "Disponible", reservation: undefined }
+          : t
+      )
+    );
+    showToast(
+      `${target?.label || "Mesa"} liberada y marcada como Disponible para nuevas reservas.`
+    );
+  };
+
+  const markTableOccupied = (tableId: string) => {
+    const target = tablesRef.current.find((t) => t.id === tableId);
+    setRestaurantTables((prev) =>
+      prev.map((t) =>
+        t.id === tableId && t.reservation ? { ...t, status: "Ocupada" } : t
+      )
+    );
+    showToast(
+      `Check-in confirmado: ${target?.label || "Mesa"} marcada como Ocupada.`
+    );
+  };
+
+  // Recharge modal & Stripe flow
+  const openRechargeModal = (presetAmount = 50) => {
+    setRechargePresetAmount(presetAmount);
+    setIsRechargeModalOpen(true);
+  };
+
+  const closeRechargeModal = () => setIsRechargeModalOpen(false);
+
+  const rechargeBalance = (amountUsd: number, cardLast4 = "4242") => {
+    setPrepaidBalanceUsd((prev) => Number((prev + amountUsd).toFixed(2)));
+    const newRecord: RechargeRecord = {
+      id: `rec-${Date.now()}`,
+      date: "Ahora mismo",
+      amountUsd,
+      method: `Visa •••• ${cardLast4} (Stripe Checkout)`,
+      invoiceId: `INV-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      status: "Pagado",
+    };
+    setRechargeHistory((prev) => [newRecord, ...prev]);
+
+    setSuperadminClients((prev) =>
+      prev.map((org) =>
+        org.industry === activeIndustry
+          ? {
+              ...org,
+              prepaidBalanceUsd: Number(
+                (org.prepaidBalanceUsd + amountUsd).toFixed(2)
+              ),
+            }
+          : org
+      )
+    );
+
+    showToast(
+      `Recarga exitosa: +$${amountUsd.toFixed(2)} USD acreditados en tu billetera prepago.`
+    );
+  };
+
+  // Build smart fictitious bot response based on industry & user message
+  const generateSmartBotReply = (
+    industry: IndustryKey,
+    contactName: string,
+    userMessage: string,
+    ds: IndustryDataset
+  ): string => {
+    const lower = userMessage.toLowerCase();
+    const firstName = contactName.split(" ")[0];
+
+    if (industry === "restaurante") {
+      // Check requested party size if mentioned
+      const partyMatch = lower.match(/(\d+)\s*(personas|pers|pax|sillas|lugares)?/);
+      const requestedSeats = partyMatch ? Math.min(12, Math.max(1, Number(partyMatch[1]))) : 4;
+
+      if (lower.includes("menu") || lower.includes("menú") || lower.includes("carta") || lower.includes("gluten") || lower.includes("vege")) {
+        return `¡Con mucho gusto, ${firstName}! 🔥 En ${ds.businessName} todos nuestros cortes a la parrilla son 100% libres de gluten y también contamos con provoleta, vegetales al grill y pastas artesanales. ¿Deseas que te aparte una mesa para hoy o mañana?`;
+      }
+
+      const eligibleTables = tablesRef.current.filter(
+        (t) =>
+          t.status === "Disponible" &&
+          t.seats >= requestedSeats &&
+          (!t.isBackupWalkIn || allowBackupRef.current)
+      );
+
+      if (eligibleTables.length > 0) {
+        const picked = eligibleTables[0];
+        const slotObj =
+          lower.includes("20") || lower.includes("8") || lower.includes("noche") || lower.includes("cena")
+            ? RESERVATION_TIME_SLOTS[4] // 20:00 - 22:00
+            : RESERVATION_TIME_SLOTS[1]; // 14:00 - 16:00
+
+        return `¡Excelente, ${firstName}! 🥩 Revisé nuestro mapa de mesas en tiempo real y tengo disponible la **${picked.label}** (${picked.seats} sillas en ${picked.zone}) para el bloque **${slotObj.slot}**. Si confirmas, la bloqueo a tu nombre de inmediato y te envío el pase de valet parking.`;
+      }
+
+      return `Gracias por escribir, ${firstName}. En este momento las mesas regulares para ${requestedSeats} personas están completas en ese bloque (mantenemos 3 mesas de respaldo Walk-in). Tengo disponibilidad a partir de las 21:30 hrs o puedo avisar al encargado para liberar una mesa VIP. ¿Qué prefieres?`;
+    }
+
+    if (industry === "clinica") {
+      if (lower.includes("dolor") || lower.includes("sangrado") || lower.includes("urgencia") || lower.includes("inflama")) {
+        return `${firstName}, entiendo que presentas molestias importantes. He marcado tu mensaje como prioritario para la Dra. Valeria Soto y nuestro equipo clínico te atenderá en los próximos minutos para valorar un espacio de urgencia hoy mismo.`;
+      }
+      if (lower.includes("precio") || lower.includes("costo") || lower.includes("cuanto") || lower.includes("cuánto")) {
+        return `¡Hola ${firstName}! 🦷 En ${ds.businessName} la Limpieza Dental Ultrasónica cuesta $55 USD, el Blanqueamiento LED $180 USD y la Valoración de Ortodoncia $35 USD. Tengo espacio con la Dra. Soto mañana a las 11:00 AM o a las 16:30 hrs. ¿Cuál horario te acomoda mejor?`;
+      }
+      return `¡Claro que sí, ${firstName}! Revisé la agenda en vivo de ${ds.businessName} y tengo disponibilidad con la Dra. Valeria Soto mañana a las 11:30 AM o el Jueves a las 16:00 hrs. ¿Te confirmo alguno de estos turnos con recordatorio automático 24h antes?`;
+    }
+
+    if (industry === "inmobiliaria") {
+      if (lower.includes("precio") || lower.includes("ficha") || lower.includes("brochure") || lower.includes("plano") || lower.includes("pdf")) {
+        return `¡Con gusto, ${firstName}! 🏢 Acabo de adjuntar la ficha técnica PDF de Torre Alba y Distrito Roma (unidades desde $195,000 USD con 9.5% de plusvalía anual). ¿Buscas la propiedad con crédito hipotecario o pago de contado para preparar tu cotización exacta?`;
+      }
+      return `¡Excelente, ${firstName}! En ${ds.businessName} tenemos visitas privadas al showroom disponibles este Viernes a las 16:00 hrs y Sábado a las 11:00 AM. ¿Cuál día prefieres para reservar tu recorrido con un asesor senior?`;
+    }
+
+    // Barbería
+    return `¡Qué tal, ${firstName}! 💈 En ${ds.businessName} tengo espacio libre hoy con Santi a las 17:30 hrs y con Alex a las 19:00 hrs (Combo Corte Fade + Barba $32 USD). ¿Te aparto alguno de esos horarios ahora mismo?`;
+  };
+
+  // Conversations actions
+  const toggleConversationAI = (conversationId: string) => {
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      conversations: ds.conversations.map((c) => {
+        if (c.id !== conversationId) return c;
+        const nextAi = !c.aiEnabled;
+        showToast(
+          nextAi
+            ? `Modo IA Activa (Simulador Bot) activado para ${c.contactName}: lo que escribas abajo simulará al cliente y el bot responderá en 1s.`
+            : `Control Humano activado para ${c.contactName}: lo que escribas abajo se enviará como respuesta manual del operador.`
+        );
+        return {
+          ...c,
+          aiEnabled: nextAi,
+          requiresHumanAlert: nextAi ? false : c.requiresHumanAlert,
+        };
+      }),
+    }));
+  };
+
+  const sendChatMessage = (conversationId: string, text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+
+    const targetIndustry = activeIndustry;
+    const ds = datasetsByIndustry[targetIndustry];
+    const conv = ds.conversations.find((c) => c.id === conversationId);
+    if (!conv) return;
+
+    if (conv.aiEnabled) {
+      // MODE: IA Activa (Simulador Bot) -> Message appears as sent by the CLIENT, and 1 second later the AI Bot replies automatically!
+      const clientMsg = {
+        id: `msg-cli-${Date.now()}`,
+        sender: "contact" as const,
+        senderName: conv.contactName,
+        text: trimmed,
+        time: "Ahora",
+      };
+
+      updateIndustryDataset(targetIndustry, (curr) => ({
+        ...curr,
+        conversations: curr.conversations.map((c) =>
+          c.id === conversationId
+            ? {
+                ...c,
+                unreadCount: 0,
+                lastMessage: trimmed,
+                lastTime: "Ahora",
+                messages: [...c.messages, clientMsg],
+              }
+            : c
+        ),
+      }));
+
+      setTypingConversationId(conversationId);
+
+      setTimeout(() => {
+        const botReplyText = generateSmartBotReply(
+          targetIndustry,
+          conv.contactName,
+          trimmed,
+          ds
+        );
+        const botMsg = {
+          id: `msg-ai-${Date.now()}`,
+          sender: "ai" as const,
+          senderName: ds.agentConfig.assistantName,
+          text: botReplyText,
+          time: "Ahora",
+        };
+
+        updateIndustryDataset(targetIndustry, (curr) => ({
+          ...curr,
+          conversations: curr.conversations.map((c) =>
+            c.id === conversationId
+              ? {
+                  ...c,
+                  lastMessage: botReplyText,
+                  lastTime: "Ahora",
+                  messages: [...c.messages, botMsg],
+                }
+              : c
+          ),
+        }));
+        setTypingConversationId((currId) =>
+          currId === conversationId ? null : currId
+        );
+      }, 1000);
+    } else {
+      // MODE: Control Humano -> Message appears as manual response from the business operator
+      const operatorLabel = session?.name || "Operador Humano";
+      const staffMsg = {
+        id: `msg-staff-${Date.now()}`,
+        sender: "staff" as const,
+        senderName: `${operatorLabel} (Control Humano)`,
+        text: trimmed,
+        time: "Ahora",
+      };
+
+      updateIndustryDataset(targetIndustry, (curr) => ({
+        ...curr,
+        conversations: curr.conversations.map((c) =>
+          c.id === conversationId
+            ? {
+                ...c,
+                requiresHumanAlert: false,
+                unreadCount: 0,
+                lastMessage: trimmed,
+                lastTime: "Ahora",
+                messages: [...c.messages, staffMsg],
+              }
+            : c
+        ),
+      }));
+      showToast("Respuesta manual enviada al cliente vía WhatsApp.");
+    }
+  };
+
+  const updateConversationNotes = (conversationId: string, notes: string) => {
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      conversations: ds.conversations.map((c) =>
+        c.id === conversationId ? { ...c, internalNotes: notes } : c
+      ),
+    }));
+    showToast("Notas internas del contacto guardadas correctamente.");
+  };
+
+  // Call Drawer
+  const openCallDrawer = (call: AICallRecord) => setSelectedCallForDrawer(call);
+  const closeCallDrawer = () => setSelectedCallForDrawer(null);
+
+  // Agent Config
+  const saveAgentConfig = (config: AgentConfig) => {
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      agentConfig: config,
+    }));
+    showToast(
+      `Configuración de "${config.assistantName}" guardada y activada en tiempo real.`
+    );
+  };
+
+  const resetAgentConfigToDefault = () => {
+    const def = INDUSTRY_DATASETS[activeIndustry].agentConfig;
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      agentConfig: structuredClone(def),
+    }));
+    showToast("Prompt y horarios restaurados a la plantilla óptima del rubro.");
+  };
+
+  // Team & Multi-user management
+  const addTeamMember = (member: {
+    name: string;
+    email: string;
+    role: Exclude<TeamMemberRole, "Owner">;
+    channels: string[];
+  }) => {
+    const created: TeamMember = {
+      id: `usr_sub_${Math.random().toString(36).slice(2, 8)}`,
+      organizationId: `org_${activeIndustry}_demo`,
+      name: member.name.trim(),
+      email: member.email.trim().toLowerCase(),
+      role: member.role,
+      status: "Activo",
+      channels: member.channels.length ? member.channels : ["WhatsApp"],
+      createdAt: "Hoy",
+      lastActive: "Invitación enviada",
+      monthlyCostUsd: 10,
+    };
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      teamMembers: [...ds.teamMembers, created],
+    }));
+    showToast(
+      `Sub-usuario "${created.name}" (${created.role}) agregado al equipo (+$10 USD/mes).`
+    );
+  };
+
+  const toggleTeamMemberStatus = (memberId: string) => {
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      teamMembers: ds.teamMembers.map((m) => {
+        if (m.id !== memberId || m.role === "Owner") return m;
+        const nextStatus = m.status === "Activo" ? "Pausado" : "Activo";
+        showToast(`Acceso de ${m.name} cambiado a ${nextStatus}.`);
+        return { ...m, status: nextStatus };
+      }),
+    }));
+  };
+
+  const updateTeamMemberRole = (
+    memberId: string,
+    role: Exclude<TeamMemberRole, "Owner">
+  ) => {
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      teamMembers: ds.teamMembers.map((m) =>
+        m.id === memberId && m.role !== "Owner" ? { ...m, role } : m
+      ),
+    }));
+    showToast(`Rol actualizado a ${role}.`);
+  };
+
+  const removeTeamMember = (memberId: string) => {
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      teamMembers: ds.teamMembers.filter(
+        (m) => m.id !== memberId || m.role === "Owner"
+      ),
+    }));
+    showToast("Sub-usuario eliminado de la organización.");
+  };
+
+  // Simulate live incoming WhatsApp or AI Voice Call event
+  const simulateIncomingInteraction = (type: "whatsapp" | "call") => {
+    if (!assistantActive) {
+      showToast(
+        "El Asistente IA está Pausado. Actívalo en la barra superior para procesar eventos."
+      );
+      return;
+    }
+
+    const demoEventByIndustry: Record<
+      IndustryKey,
+      {
+        contact: string;
+        waDetail: string;
+        callDetail: string;
+        outcome: string;
+        booking: string;
+      }
+    > = {
+      clinica: {
+        contact: "Andrés Silva",
+        waDetail: "Cita agendada - Andrés Silva (Valoración Ortodoncia)",
+        callDetail: "Cita agendada por Voz - Andrés Silva (Diagnóstico 3D)",
+        outcome: "Cita Agendada",
+        booking: "Viernes 11 Dic, 13:00 hrs - Diagnóstico Digital 3D",
+      },
+      restaurante: {
+        contact: "Valeria Montes",
+        waDetail: "Reserva confirmada - Valeria Montes (4 pax Terraza 21:00)",
+        callDetail: "Reserva telefónica IA - Valeria Montes (Aniversario)",
+        outcome: "Reserva Confirmada",
+        booking: "Sábado 12 Dic, 21:00 hrs • 4 pax Terraza",
+      },
+      barberia: {
+        contact: "Bruno Salazar",
+        waDetail: "Turno agendado - Bruno Salazar (Corte Fade + Barba)",
+        callDetail: "Turno por Voz - Bruno Salazar (Barbero Alex 19:00)",
+        outcome: "Turno Agendado",
+        booking: "Hoy 19:00 hrs - Barbero Alex (Combo Fade)",
+      },
+      inmobiliaria: {
+        contact: "Arq. Luis Benítez",
+        waDetail: "Lead Calificado + Visita - Arq. Luis Benítez (Torre Alba)",
+        callDetail: "Pre-calificación Voz IA - Arq. Luis Benítez ($350k USD)",
+        outcome: "Visita Agendada",
+        booking: "Sábado 12 Dic, 12:30 hrs - Recorrido Showroom",
+      },
+    };
+
+    const meta = demoEventByIndustry[activeIndustry];
+
+    if (type === "whatsapp") {
+      const cost = 0.02;
+      setPrepaidBalanceUsd((prev) =>
+        Math.max(0, Number((prev - cost).toFixed(2)))
+      );
+      updateIndustryDataset(activeIndustry, (ds) => ({
+        ...ds,
+        kpis: {
+          ...ds.kpis,
+          whatsappFreeUsed: ds.kpis.whatsappFreeUsed + 1,
+          conversionsCountMonth: ds.kpis.conversionsCountMonth + 1,
+        },
+        movements: [
+          {
+            id: `mov-${Date.now()}`,
+            timestamp: "Justo ahora",
+            channel: "WhatsApp",
+            detail: meta.waDetail,
+            contactName: meta.contact,
+            durationOrConv: "1 sesión (Gratis Meta)",
+            costUsd: cost,
+            status: "Agendado",
+          },
+          ...ds.movements,
+        ],
+      }));
+      showToast(`Evento WhatsApp registrado: ${meta.waDetail} (-$0.02 USD).`);
+    } else {
+      const cost = 0.18;
+      setPrepaidBalanceUsd((prev) =>
+        Math.max(0, Number((prev - cost).toFixed(2)))
+      );
+      const newCall: AICallRecord = {
+        id: `call-${Date.now()}`,
+        contactPhone: "+52 55 7418 2910",
+        contactName: meta.contact,
+        date: "Justo ahora",
+        duration: "2m 42s",
+        durationMinutes: 2.7,
+        outcome: meta.outcome,
+        outcomeType: "success",
+        costUsd: cost,
+        provider: "Voz IA Telefónica",
+        aiModel: "Voz Natural HD",
+        summary: `Simulación en tiempo real para ${currentDataset.businessName}: ${meta.callDetail}. Confirmación enviada automáticamente por WhatsApp.`,
+        bookingDetails: meta.booking,
+        sentiment: "Positivo",
+        transcript: [
+          {
+            speaker: "Asistente IA",
+            timeOffset: "00:01",
+            text: `Hola, bienvenido a ${currentDataset.businessName}. Soy ${currentDataset.agentConfig.assistantName}. ¿En qué puedo ayudarte hoy?`,
+          },
+          {
+            speaker: "Cliente",
+            timeOffset: "00:08",
+            text: `Hola, soy ${meta.contact} y me gustaría confirmar disponibilidad para agendar esta semana.`,
+          },
+          {
+            speaker: "Asistente IA",
+            timeOffset: "00:16",
+            text: `¡Con mucho gusto! Quedó confirmado: ${meta.booking}. Te acabo de enviar los detalles por WhatsApp.`,
+          },
+        ],
+      };
+
+      updateIndustryDataset(activeIndustry, (ds) => ({
+        ...ds,
+        kpis: {
+          ...ds.kpis,
+          voiceMinutesMonth: ds.kpis.voiceMinutesMonth + 3,
+          voiceCallsCountMonth: ds.kpis.voiceCallsCountMonth + 1,
+          conversionsCountMonth: ds.kpis.conversionsCountMonth + 1,
+        },
+        calls: [newCall, ...ds.calls],
+        movements: [
+          {
+            id: `mov-${Date.now()}`,
+            timestamp: "Justo ahora",
+            channel: "Llamada IA",
+            detail: meta.callDetail,
+            contactName: meta.contact,
+            durationOrConv: "2m 42s (Voz IA)",
+            costUsd: cost,
+            status: "Agendado",
+          },
+          ...ds.movements,
+        ],
+      }));
+      showToast(
+        `Llamada IA finalizada: ${meta.outcome} en 2m 42s (-$0.18 USD).`
+      );
+    }
+  };
+
+  // Superadmin actions
+  const toggleClientOrgStatus = (orgId: string) => {
+    setSuperadminClients((prev) =>
+      prev.map((org) => {
+        if (org.id !== orgId) return org;
+        const nextStatus = org.status === "Activo" ? "Pausado" : "Activo";
+        showToast(
+          `Organización "${org.organizationName}" marcada como ${nextStatus}.`
+        );
+        return { ...org, status: nextStatus };
+      })
+    );
+  };
+
+  const updateClientOrgTechConfig = (
+    orgId: string,
+    updates: Partial<SuperadminClientOrg>
+  ) => {
+    setSuperadminClients((prev) =>
+      prev.map((org) =>
+        org.id === orgId
+          ? {
+              ...org,
+              ...updates,
+              lastWebhookPing: "Actualizado ahora (200 OK)",
+            }
+          : org
+      )
+    );
+    showToast(
+      "Credenciales API Key y Webhook actualizados para la organización."
+    );
+  };
+
+  const addClientOrg = (
+    newOrg: Omit<
+      SuperadminClientOrg,
+      "id" | "ownerId" | "createdAt" | "lastWebhookPing"
+    >
+  ) => {
+    const suffix = Math.random().toString(36).slice(2, 8);
+    const created: SuperadminClientOrg = {
+      ...newOrg,
+      id: `org_${suffix}`,
+      ownerId: `usr_own_${suffix}`,
+      createdAt: "Hoy",
+      lastWebhookPing: "Pendiente primer evento",
+    };
+    setSuperadminClients((prev) => [created, ...prev]);
+    showToast(
+      `Organización "${created.organizationName}" (${created.id}) dada de alta.`
+    );
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        session,
+        authHydrated,
+        restoreSessionFromStorage,
+        loginDemoSession,
+        loginWithCredentials,
+        logout,
+        activeIndustry,
+        setActiveIndustry,
+        currentDataset,
+        brandName,
+        setBrandName,
+        businessConfig,
+        updateBusinessConfig,
+        assistantActive,
+        setAssistantActive,
+        prepaidBalanceUsd,
+        setPrepaidBalanceUsd,
+        rechargeBalance,
+        rechargeHistory,
+        isRechargeModalOpen,
+        rechargePresetAmount,
+        openRechargeModal,
+        closeRechargeModal,
+        dailyUsage: currentDataset.dailyUsage,
+        movements: currentDataset.movements,
+        consumptionBreakdown: currentDataset.consumptionBreakdown,
+        simulateIncomingInteraction,
+        restaurantTables,
+        allowAIBackupTables,
+        setAllowAIBackupTables,
+        reserveRestaurantTable,
+        releaseRestaurantTable,
+        markTableOccupied,
+        conversations: currentDataset.conversations,
+        typingConversationId,
+        toggleConversationAI,
+        sendChatMessage,
+        updateConversationNotes,
+        calls: currentDataset.calls,
+        selectedCallForDrawer,
+        openCallDrawer,
+        closeCallDrawer,
+        agentConfig: currentDataset.agentConfig,
+        saveAgentConfig,
+        resetAgentConfigToDefault,
+        teamMembers: currentDataset.teamMembers,
+        addTeamMember,
+        toggleTeamMemberStatus,
+        updateTeamMemberRole,
+        removeTeamMember,
+        superadminClients,
+        toggleClientOrgStatus,
+        updateClientOrgTechConfig,
+        addClientOrg,
+        toastMessage,
+        showToast,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error("useApp debe usarse dentro de un AppProvider");
+  }
+  return context;
+}
