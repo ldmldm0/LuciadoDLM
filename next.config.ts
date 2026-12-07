@@ -6,8 +6,8 @@ const nextConfig: NextConfig = {
   ...(isGithubPages
     ? {
         output: "export",
-        basePath: "/kenjy",
-        assetPrefix: "/kenjy/",
+        basePath: "/LuciadoDLM",
+        assetPrefix: "/LuciadoDLM/",
         trailingSlash: true,
         images: {
           unoptimized: true,
