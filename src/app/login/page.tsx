@@ -12,6 +12,7 @@ import {
   Home,
   Lock,
   Mail,
+  Scale,
   Scissors,
   ShieldCheck,
   Sparkles,
@@ -37,8 +38,8 @@ const QUICK_DEMO_SESSIONS: {
     business: "Clínica Dental Sonrisa",
     email: "clinica@demo.com",
     password: "123456",
-    highlight: "Pacientes, citas médicas y derivación a doctor",
-    redirectPath: "/dashboard?demo=clinica",
+    highlight: "8 consultorios, especialidades médicas y urgencias",
+    redirectPath: "/dashboard?demo=clinica&tab=reservas_clinica",
     icon: Stethoscope,
   },
   {
@@ -48,9 +49,20 @@ const QUICK_DEMO_SESSIONS: {
     business: "Restaurante La Brasa",
     email: "restaurante@demo.com",
     password: "123456",
-    highlight: "Mapa de 10 mesas, sillas, 3 Walk-in y horarios",
+    highlight: "10 mesas, sillas, 3 Walk-in y bloqueo horario",
     redirectPath: "/dashboard?demo=restaurante&tab=mesas",
     icon: UtensilsCrossed,
+  },
+  {
+    id: "demo-abogados",
+    industry: "abogados",
+    title: "Despacho de Abogados",
+    business: "Salazar & Asociados",
+    email: "abogados@demo.com",
+    password: "123456",
+    highlight: "5 abogados por materia y consultas pagadas hoy",
+    redirectPath: "/dashboard?demo=abogados&tab=abogados_consultas",
+    icon: Scale,
   },
   {
     id: "demo-inmobiliaria",
@@ -59,8 +71,8 @@ const QUICK_DEMO_SESSIONS: {
     business: "Inmobiliaria Horizonte",
     email: "inmobiliaria@demo.com",
     password: "123456",
-    highlight: "Prospectos, propiedades, visitas y fichas PDF",
-    redirectPath: "/dashboard?demo=inmobiliaria",
+    highlight: "8 propiedades, interesados, visitas y asesores",
+    redirectPath: "/dashboard?demo=inmobiliaria&tab=propiedades_visitas",
     icon: Home,
   },
   {
@@ -70,8 +82,8 @@ const QUICK_DEMO_SESSIONS: {
     business: "Barbería Estilo Urbano",
     email: "barberia@demo.com",
     password: "123456",
-    highlight: "Turnos por barbero, combos y recordatorios",
-    redirectPath: "/dashboard?demo=barberia",
+    highlight: "5 barberos con agenda por silla y servicios",
+    redirectPath: "/dashboard?demo=barberia&tab=barberos_turnos",
     icon: Scissors,
   },
 ];
@@ -120,7 +132,7 @@ export default function LoginPage() {
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
               Inicia sesión con tu cuenta o selecciona cualquiera de los{" "}
-              <strong className="text-white">4 rubros de demostración</strong>{" "}
+              <strong className="text-white">5 rubros de demostración</strong>{" "}
               para comprobar al instante cómo se transforma todo el panel para cada industria.
             </p>
           </div>
@@ -132,11 +144,11 @@ export default function LoginPage() {
             </div>
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="h-4 w-4 text-teal-400 shrink-0" />
-              <span>Bandeja de 3 columnas con chatbot IA y Control Humano</span>
+              <span>Tableros visuales de consultorios, mesas, abogados, propiedades y barberos</span>
             </div>
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="h-4 w-4 text-teal-400 shrink-0" />
-              <span>Gestión de citas, mesas, propiedades, equipo y billetera</span>
+              <span>Bandeja de 3 columnas con chatbot IA y Control Humano</span>
             </div>
           </div>
         </div>
@@ -155,35 +167,38 @@ export default function LoginPage() {
 
       {/* Right Login Form Panel */}
       <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-xl bg-white rounded-2xl border border-slate-200/90 shadow-lg p-7 sm:p-8 space-y-6">
+        <div className="w-full max-w-2xl bg-white rounded-2xl border border-slate-200/90 shadow-lg p-7 sm:p-8 space-y-6">
           <div>
             <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
               Iniciar Sesión
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Elige un rubro demo para entrar directamente o inicia sesión con tu correo y contraseña.
+              Elige un rubro demo para entrar directamente a su tablero operativo o inicia sesión con tu correo.
             </p>
           </div>
 
-          {/* 4 Direct Functional Demo Rubros (2x2 Grid) */}
+          {/* 5 Direct Functional Demo Rubros */}
           <div className="space-y-2.5">
             <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Acceso Directo por Rubro (1 Clic)
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {QUICK_DEMO_SESSIONS.map((item) => {
+              {QUICK_DEMO_SESSIONS.map((item, idx) => {
                 const Icon = item.icon;
+                const isFullSpan = idx === QUICK_DEMO_SESSIONS.length - 1 && QUICK_DEMO_SESSIONS.length % 2 === 1;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     id={item.id}
                     onClick={() => handleQuickDemo(item)}
-                    className="rounded-xl bg-slate-50 hover:bg-teal-50/80 border border-slate-200 hover:border-[#0D9488] p-3 text-left transition-all flex flex-col justify-between gap-2 group cursor-pointer"
+                    className={`rounded-xl bg-slate-50 hover:bg-teal-50/80 border border-slate-200 hover:border-[#0D9488] p-3 text-left transition-all flex flex-col justify-between gap-1.5 group cursor-pointer ${
+                      isFullSpan ? "sm:col-span-2" : ""
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <div className="h-8 w-8 rounded-lg bg-[#0D9488] text-white flex items-center justify-center shrink-0">
                           <Icon className="h-4 w-4" />
                         </div>
@@ -218,7 +233,7 @@ export default function LoginPage() {
             <div className="flex-1 border-t border-slate-200" />
           </div>
 
-          {/* Standard Email + Password Form (e.preventDefault guaranteed) */}
+          {/* Standard Email + Password Form */}
           <form onSubmit={handleFormLogin} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>

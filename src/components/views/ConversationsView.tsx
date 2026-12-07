@@ -36,6 +36,10 @@ const QUICK_SIMULATOR_PROMPTS: Record<IndustryKey, string[]> = {
     "¿Me envías la ficha PDF y horarios para visitar el showroom?",
     "Tengo crédito pre-aprobado, quiero conocer precios",
   ],
+  abogados: [
+    "Me despidieron ayer y quieren que firme renuncia, ¿me ayudan?",
+    "Necesito revisar un contrato de arrendamiento comercial",
+  ],
 };
 
 export default function ConversationsView() {

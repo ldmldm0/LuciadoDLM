@@ -98,29 +98,62 @@ export default function HomeView({ onNavigate }: HomeViewProps) {
     channelFilter === "Todos" ? true : item.channel === channelFilter
   );
 
+  const boardBannerCopy: Record<
+    typeof activeIndustry,
+    { subtitle: string; cta: string; tab: NavTab }
+  > = {
+    clinica: {
+      subtitle:
+        "Mapa de 8 consultorios y boxes por especialidad médica, citas reservadas y pacientes en consulta",
+      cta: "Abrir Reservas de Clínica",
+      tab: "reservas_clinica",
+    },
+    restaurante: {
+      subtitle: `Gestión de 10 mesas, sillas y bloqueo por horario (${availableTablesCount} mesas libres • 3 de respaldo Walk-in)`,
+      cta: "Abrir Mesas y Reservas",
+      tab: "mesas",
+    },
+    abogados: {
+      subtitle:
+        "Equipo de 5 abogados por especialidad (Laboral, Familiar, Penal, Civil, Mercantil) y consultas pagadas hoy",
+      cta: "Abrir Abogados y Consultas",
+      tab: "abogados_consultas",
+    },
+    inmobiliaria: {
+      subtitle:
+        "8 edificios y propiedades con contador de interesados, visitas agendadas y asesores opcionales",
+      cta: "Abrir Propiedades y Visitas",
+      tab: "propiedades_visitas",
+    },
+    barberia: {
+      subtitle:
+        "Equipo activo de 5 barberos con citas por silla, servicios y disponibilidad en vivo",
+      cta: "Abrir Barberos y Turnos",
+      tab: "barberos_turnos",
+    },
+  };
+
+  const activeBoardBanner = boardBannerCopy[activeIndustry];
+
   return (
     <div className="space-y-6">
-      {/* Restaurant Specialized Module Quick Banner */}
-      {activeIndustry === "restaurante" && (
-        <div className="rounded-2xl bg-[#0F172A] text-white p-4 sm:px-5 border border-teal-500/40 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-teal-400">
-              Módulo Especializado Restaurante
-            </p>
-            <p className="text-sm font-bold mt-0.5">
-              Gestión de 10 Mesas, Sillas y Bloqueo por Horario ({availableTablesCount} mesas libres • 3 de respaldo Walk-in)
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate("mesas")}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold px-4 py-2.5 transition-colors cursor-pointer"
-          >
-            <span>Abrir Mapa de Mesas y Reservas</span>
-            <ArrowUpRight className="h-4 w-4" />
-          </button>
+      {/* Modular Industry Operational Board Quick Banner */}
+      <div className="rounded-2xl bg-[#0F172A] text-white p-4 sm:px-5 border border-teal-500/40 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-teal-400">
+            Tablero Operativo · {currentDataset.label}
+          </p>
+          <p className="text-sm font-bold mt-0.5">{activeBoardBanner.subtitle}</p>
         </div>
-      )}
+        <button
+          type="button"
+          onClick={() => onNavigate(activeBoardBanner.tab)}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold px-4 py-2.5 transition-colors cursor-pointer"
+        >
+          <span>{activeBoardBanner.cta}</span>
+          <ArrowUpRight className="h-4 w-4" />
+        </button>
+      </div>
 
       {/* Live Demo Action Bar */}
       <div className="rounded-2xl bg-white border border-slate-200/90 p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">

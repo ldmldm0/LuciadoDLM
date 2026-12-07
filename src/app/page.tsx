@@ -14,6 +14,7 @@ import {
   Home,
   MessageSquare,
   PhoneCall,
+  Scale,
   Scissors,
   Send,
   Sliders,
@@ -43,11 +44,11 @@ const INDUSTRY_CARDS: IndustryCardItem[] = [
     title: "Clínicas Médicas",
     businessExample: "Clínica Dental Sonrisa",
     description:
-      "Agenda citas médicas 24/7 por WhatsApp y voz, envía recordatorios automáticos y detecta urgencias para derivación inmediata.",
+      "Agenda citas médicas 24/7 por WhatsApp y voz, organiza tus consultorios por especialidad y deriva urgencias al instante.",
     highlightMetric: "+68% citas confirmadas sin espera",
     icon: Stethoscope,
     automations: [
-      "Agendamiento por especialista",
+      "Control visual de 8 consultorios y especialidades",
       "Recordatorios 24h con ubicación GPS",
       "Detección de urgencias post-operatorias",
     ],
@@ -68,6 +69,21 @@ const INDUSTRY_CARDS: IndustryCardItem[] = [
     ],
   },
   {
+    id: "abogados",
+    demoKey: "abogados",
+    title: "Despachos de Abogados",
+    businessExample: "Salazar & Asociados",
+    description:
+      "Filtra casos legales 24/7, agenda consultas pagadas por especialidad y organiza las citas de todo tu equipo de abogados.",
+    highlightMetric: "Casos filtrados y consultas pagadas al instante",
+    icon: Scale,
+    automations: [
+      "Clasificación por Laboral, Familiar, Penal, Civil y Mercantil",
+      "Agenda individual para cada abogado titular",
+      "Consultas pagadas presenciales o por videollamada",
+    ],
+  },
+  {
     id: "barberias",
     demoKey: "barberia",
     title: "Barberías y Estética",
@@ -77,7 +93,7 @@ const INDUSTRY_CARDS: IndustryCardItem[] = [
     highlightMetric: "81% ocupación semanal automatizada",
     icon: Scissors,
     automations: [
-      "Selección de barbero y servicio",
+      "Agenda visual de 5 barberos por silla",
       "Reagendamiento en 1 mensaje",
       "Recordatorios anti inasistencias",
     ],
@@ -88,13 +104,13 @@ const INDUSTRY_CARDS: IndustryCardItem[] = [
     title: "Inmobiliarias",
     businessExample: "Inmobiliaria Horizonte",
     description:
-      "Responde prospectos de anuncios en segundos, pre-califica presupuesto y financiamiento, envía fichas PDF y agenda visitas.",
+      "Responde prospectos de anuncios en segundos, pre-califica presupuesto, controla interesados por propiedad y agenda visitas con asesor.",
     highlightMetric: "3.4× más visitas calificadas",
     icon: Home,
     automations: [
-      "Pre-calificación automática de compradores",
+      "Control de edificios, interesados y visitas hoy",
+      "Asignación opcional de asesor inmobiliario",
       "Envío inmediato de fichas PDF y planos",
-      "Derivación a asesor en ofertas de cierre",
     ],
   },
   {
@@ -132,6 +148,7 @@ const INDUSTRY_CARDS: IndustryCardItem[] = [
 const RUBRO_SELECT_OPTIONS = [
   "Clínicas Médicas",
   "Restaurantes",
+  "Despachos de Abogados",
   "Barberías y Estética",
   "Inmobiliarias",
   "Empresas B2B",
@@ -152,7 +169,7 @@ export default function LandingPage() {
   const [selectedIndustryCard, setSelectedIndustryCard] =
     useState<string>("clinicas");
 
-  // Unified Request Form Modal (used by all 6 Rubros "Solicitar" + all 3 Plans)
+  // Unified Request Form Modal (used by all Rubros "Solicitar" + all 3 Plans)
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [requestSubmitted, setRequestSubmitted] = useState(false);
   const [reqFullName, setReqFullName] = useState("");
@@ -165,11 +182,14 @@ export default function LandingPage() {
 
   const handleLaunchDemo = (industry: IndustryKey = "clinica") => {
     loginDemoSession(industry);
-    if (industry === "restaurante") {
-      router.push("/dashboard?demo=restaurante&tab=mesas");
-    } else {
-      router.push(`/dashboard?demo=${industry}`);
-    }
+    const tabByIndustry: Record<IndustryKey, string> = {
+      clinica: "reservas_clinica",
+      restaurante: "mesas",
+      abogados: "abogados_consultas",
+      inmobiliaria: "propiedades_visitas",
+      barberia: "barberos_turnos",
+    };
+    router.push(`/dashboard?demo=${industry}&tab=${tabByIndustry[industry]}`);
   };
 
   const openRequestModal = (opts: { rubro?: string; plan?: string }) => {

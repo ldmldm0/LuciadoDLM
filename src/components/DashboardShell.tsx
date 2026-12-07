@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   Bell,
   Bot,
+  Building2,
   Check,
   Edit3,
   Home,
@@ -19,9 +20,12 @@ import {
   MessageSquare,
   PhoneCall,
   PlusCircle,
+  Scale,
+  Scissors,
   Settings,
   Shield,
   Sparkles,
+  Stethoscope,
   Users,
   UtensilsCrossed,
   Wallet,
@@ -30,9 +34,16 @@ import {
 import StripeRechargeModal from "./StripeRechargeModal";
 import CallDetailDrawer from "./CallDetailDrawer";
 
+export type OperationalBoardTab =
+  | "reservas_clinica"
+  | "mesas"
+  | "abogados_consultas"
+  | "propiedades_visitas"
+  | "barberos_turnos";
+
 export type NavTab =
   | "inicio"
-  | "mesas"
+  | OperationalBoardTab
   | "conversaciones"
   | "llamadas"
   | "agente"
@@ -40,6 +51,51 @@ export type NavTab =
   | "billetera"
   | "configuracion"
   | "superadmin";
+
+// Modular registry mapping each IndustryKey to its operational board tab
+// Ready for future dynamic industry definitions created by Superadmin
+export const INDUSTRY_BOARD_META: Record<
+  IndustryKey,
+  {
+    tabId: OperationalBoardTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  clinica: {
+    tabId: "reservas_clinica",
+    label: "Reservas de Clínica",
+    icon: Stethoscope,
+  },
+  restaurante: {
+    tabId: "mesas",
+    label: "Mesas y Reservas",
+    icon: UtensilsCrossed,
+  },
+  abogados: {
+    tabId: "abogados_consultas",
+    label: "Abogados y Consultas",
+    icon: Scale,
+  },
+  inmobiliaria: {
+    tabId: "propiedades_visitas",
+    label: "Propiedades y Visitas",
+    icon: Building2,
+  },
+  barberia: {
+    tabId: "barberos_turnos",
+    label: "Barberos y Turnos",
+    icon: Scissors,
+  },
+};
+
+export const OPERATIONAL_BOARD_TABS: OperationalBoardTab[] = [
+  "reservas_clinica",
+  "mesas",
+  "abogados_consultas",
+  "propiedades_visitas",
+  "barberos_turnos",
+];
 
 interface DashboardShellProps {
   activeTab: NavTab;
@@ -60,6 +116,10 @@ export default function DashboardShell({
     setActiveIndustry,
     currentDataset,
     restaurantTables,
+    clinicRooms,
+    lawyers,
+    realEstateProperties,
+    barbers,
     brandName,
     setBrandName,
     assistantActive,
@@ -76,11 +136,19 @@ export default function DashboardShell({
   const [tempBrandName, setTempBrandName] = useState(brandName);
 
   const humanAlertCount = conversations.filter((c) => !c.aiEnabled).length;
-  const availableTablesCount = restaurantTables.filter(
-    (t) => t.status === "Disponible"
-  ).length;
   const isLowBalance = prepaidBalanceUsd < 5.0;
   const isSuperadmin = session?.role === "superadmin";
+
+  // Dynamic live badge count for each industry's operational board
+  const boardBadgeByIndustry: Record<IndustryKey, string> = {
+    clinica: `${clinicRooms.filter((r) => r.status === "Disponible").length}/${clinicRooms.length}`,
+    restaurante: `${restaurantTables.filter((t) => t.status === "Disponible").length}/${restaurantTables.length}`,
+    abogados: `${lawyers.filter((l) => l.status === "Disponible").length}/${lawyers.length}`,
+    inmobiliaria: `${realEstateProperties.filter((p) => p.status === "Disponible para Visita").length}/${realEstateProperties.length}`,
+    barberia: `${barbers.filter((b) => b.status === "Disponible").length}/${barbers.length}`,
+  };
+
+  const currentBoardMeta = INDUSTRY_BOARD_META[activeIndustry];
 
   const navItems: {
     id: NavTab;
@@ -90,17 +158,13 @@ export default function DashboardShell({
     badgeTone?: "amber" | "teal";
   }[] = [
     { id: "inicio", label: "Inicio", icon: Home },
-    ...(activeIndustry === "restaurante"
-      ? [
-          {
-            id: "mesas" as NavTab,
-            label: "Mesas y Reservas",
-            icon: UtensilsCrossed,
-            badge: `${availableTablesCount}/10`,
-            badgeTone: "teal" as const,
-          },
-        ]
-      : []),
+    {
+      id: currentBoardMeta.tabId,
+      label: currentBoardMeta.label,
+      icon: currentBoardMeta.icon,
+      badge: boardBadgeByIndustry[activeIndustry],
+      badgeTone: "teal",
+    },
     {
       id: "conversaciones",
       label: "Conversaciones",
@@ -126,6 +190,16 @@ export default function DashboardShell({
   const handleLogout = () => {
     logout();
     router.replace("/login");
+  };
+
+  const handleIndustrySwitch = (nextInd: IndustryKey) => {
+    setActiveIndustry(nextInd);
+    // If user is currently viewing an operational board, seamlessly switch to the new industry's board
+    if (
+      OPERATIONAL_BOARD_TABS.includes(activeTab as OperationalBoardTab)
+    ) {
+      onSelectTab(INDUSTRY_BOARD_META[nextInd].tabId);
+    }
   };
 
   return (
@@ -244,17 +318,17 @@ export default function DashboardShell({
                       : "text-slate-300 hover:bg-slate-800/70 hover:text-white border border-transparent"
                   }`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <Icon
-                      className={`h-4 w-4 ${
+                      className={`h-4 w-4 shrink-0 ${
                         isActive ? "text-teal-400" : "text-slate-400"
                       }`}
                     />
-                    <span>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
                     <span
-                      className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${
+                      className={`px-2 py-0.5 text-[10px] font-bold rounded-full shrink-0 ${
                         item.badgeTone === "teal"
                           ? "bg-teal-500/20 text-teal-300 border border-teal-500/40"
                           : "bg-amber-500 text-slate-950"
@@ -267,7 +341,7 @@ export default function DashboardShell({
               );
             })}
 
-            {/* Exclusive Superadmin Section (only when logged in with admin credentials) */}
+            {/* Exclusive Superadmin Section */}
             {isSuperadmin && (
               <div className="pt-4 mt-4 border-t border-slate-800/80 space-y-1">
                 <div className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-teal-400 flex items-center gap-1.5">
@@ -425,13 +499,9 @@ export default function DashboardShell({
                 <select
                   id="industry-demo-selector"
                   value={activeIndustry}
-                  onChange={(e) => {
-                    const nextInd = e.target.value as IndustryKey;
-                    setActiveIndustry(nextInd);
-                    if (nextInd === "restaurante" && activeTab === "inicio") {
-                      // Highlight Mesas y Reservas availability smoothly
-                    }
-                  }}
+                  onChange={(e) =>
+                    handleIndustrySwitch(e.target.value as IndustryKey)
+                  }
                   className="bg-transparent text-xs font-bold text-slate-900 focus:outline-hidden cursor-pointer pr-1"
                   aria-label="Modo Demo Rubro"
                 >

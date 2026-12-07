@@ -6,12 +6,20 @@ import {
   ActivityMovement,
   AgentConfig,
   AuthSession,
+  BarberAppointment,
+  BarberProfile,
   BusinessProfileConfig,
+  ClinicAppointment,
+  ClinicRoom,
   DailyUsagePoint,
   IndustryDataset,
   IndustryKey,
+  LawyerProfile,
+  LegalConsultation,
   OmnichannelConversation,
+  PropertyVisit,
   ProviderConsumptionBreakdown,
+  RealEstateProperty,
   RechargeRecord,
   RestaurantTable,
   SuperadminClientOrg,
@@ -28,6 +36,12 @@ import {
   INITIAL_RESTAURANT_TABLES,
   RESERVATION_TIME_SLOTS,
 } from "@/data/restaurantTablesData";
+import {
+  INITIAL_BARBERS,
+  INITIAL_CLINIC_ROOMS,
+  INITIAL_LAWYERS,
+  INITIAL_REAL_ESTATE_PROPERTIES,
+} from "@/data/industryBoardsData";
 import {
   DEMO_SESSION_PROFILES,
   clearStoredDemoSession,
@@ -77,7 +91,7 @@ interface AppContextType {
   consumptionBreakdown: ProviderConsumptionBreakdown[];
   simulateIncomingInteraction: (type: "whatsapp" | "call") => void;
 
-  // Specialized Restaurant Tables & Strict Time-Block Reservations
+  // 1. Restaurant Board (Preserved intact)
   restaurantTables: RestaurantTable[];
   allowAIBackupTables: boolean;
   setAllowAIBackupTables: (allow: boolean) => void;
@@ -88,6 +102,43 @@ interface AppContextType {
   ) => void;
   releaseRestaurantTable: (tableId: string) => void;
   markTableOccupied: (tableId: string) => void;
+
+  // 2. Clinic Board ("Reservas de Clínica")
+  clinicRooms: ClinicRoom[];
+  assignClinicAppointment: (
+    roomId: string,
+    appointment: ClinicAppointment,
+    startImmediately?: boolean
+  ) => void;
+  startClinicConsultation: (roomId: string) => void;
+  releaseClinicRoom: (roomId: string) => void;
+
+  // 3. Law Firm Board ("Abogados y Consultas")
+  lawyers: LawyerProfile[];
+  scheduleLegalConsultation: (
+    lawyerId: string,
+    consultation: Omit<LegalConsultation, "id">,
+    startNow?: boolean
+  ) => void;
+  releaseLawyerSlot: (lawyerId: string) => void;
+
+  // 4. Real Estate Board ("Propiedades y Visitas")
+  realEstateProperties: RealEstateProperty[];
+  schedulePropertyVisit: (
+    propertyId: string,
+    visit: PropertyVisit,
+    markNegotiation?: boolean
+  ) => void;
+  releasePropertyVisit: (propertyId: string) => void;
+
+  // 5. Barbershop Board ("Barberos y Turnos")
+  barbers: BarberProfile[];
+  scheduleBarberAppointment: (
+    barberId: string,
+    appointment: Omit<BarberAppointment, "id">,
+    startNow?: boolean
+  ) => void;
+  releaseBarberChair: (barberId: string) => void;
 
   // 3-Column Integrated Inbox & Interactive AI Chatbot Simulator
   conversations: OmnichannelConversation[];
@@ -160,12 +211,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     INITIAL_RECHARGE_HISTORY
   );
 
-  // Specialized Restaurant Tables State
+  // 1. Specialized Restaurant Tables State (Preserved intact)
   const [restaurantTables, setRestaurantTables] = useState<RestaurantTable[]>(
     () => structuredClone(INITIAL_RESTAURANT_TABLES)
   );
   const [allowAIBackupTables, setAllowAIBackupTablesState] =
     useState<boolean>(false);
+
+  // 2. Clinic Rooms State
+  const [clinicRooms, setClinicRooms] = useState<ClinicRoom[]>(() =>
+    structuredClone(INITIAL_CLINIC_ROOMS)
+  );
+
+  // 3. Law Firm Lawyers State
+  const [lawyers, setLawyers] = useState<LawyerProfile[]>(() =>
+    structuredClone(INITIAL_LAWYERS)
+  );
+
+  // 4. Real Estate Properties State
+  const [realEstateProperties, setRealEstateProperties] = useState<
+    RealEstateProperty[]
+  >(() => structuredClone(INITIAL_REAL_ESTATE_PROPERTIES));
+
+  // 5. Barbershop Barbers State
+  const [barbers, setBarbers] = useState<BarberProfile[]>(() =>
+    structuredClone(INITIAL_BARBERS)
+  );
 
   // Typing indicator for 1-second fictitious AI chatbot simulator
   const [typingConversationId, setTypingConversationId] = useState<
@@ -255,6 +326,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       restaurante: buildConfig("restaurante"),
       barberia: buildConfig("barberia"),
       inmobiliaria: buildConfig("inmobiliaria"),
+      abogados: buildConfig("abogados"),
     };
   });
 
@@ -310,22 +382,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     if (normalized === "restaurante@demo.com") {
       const s = loginDemoSession("restaurante");
-      return { session: s, redirectPath: "/dashboard?tab=mesas" };
+      return { session: s, redirectPath: "/dashboard?demo=restaurante&tab=mesas" };
+    }
+
+    if (normalized === "abogados@demo.com") {
+      const s = loginDemoSession("abogados");
+      return {
+        session: s,
+        redirectPath: "/dashboard?demo=abogados&tab=abogados_consultas",
+      };
     }
 
     if (normalized === "inmobiliaria@demo.com") {
       const s = loginDemoSession("inmobiliaria");
-      return { session: s, redirectPath: "/dashboard" };
+      return {
+        session: s,
+        redirectPath: "/dashboard?demo=inmobiliaria&tab=propiedades_visitas",
+      };
     }
 
     if (normalized === "barberia@demo.com") {
       const s = loginDemoSession("barberia");
-      return { session: s, redirectPath: "/dashboard" };
+      return {
+        session: s,
+        redirectPath: "/dashboard?demo=barberia&tab=barberos_turnos",
+      };
     }
 
     if (normalized === "clinica@demo.com") {
       const s = loginDemoSession("clinica");
-      return { session: s, redirectPath: "/dashboard" };
+      return {
+        session: s,
+        redirectPath: "/dashboard?demo=clinica&tab=reservas_clinica",
+      };
     }
 
     // Any other email opens default client demo cleanly
@@ -456,6 +545,181 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  // 2. Clinic Rooms Actions
+  const assignClinicAppointment = (
+    roomId: string,
+    appointment: ClinicAppointment,
+    startImmediately = false
+  ) => {
+    setClinicRooms((prev) =>
+      prev.map((r) =>
+        r.id === roomId
+          ? {
+              ...r,
+              status: startImmediately ? "En Consulta" : "Reservada",
+              appointment,
+            }
+          : r
+      )
+    );
+    showToast(
+      `Cita asignada para ${appointment.patientName} (${appointment.timeSlot}).`
+    );
+  };
+
+  const startClinicConsultation = (roomId: string) => {
+    setClinicRooms((prev) =>
+      prev.map((r) =>
+        r.id === roomId && r.appointment ? { ...r, status: "En Consulta" } : r
+      )
+    );
+    showToast("Consulta iniciada en consultorio.");
+  };
+
+  const releaseClinicRoom = (roomId: string) => {
+    setClinicRooms((prev) =>
+      prev.map((r) =>
+        r.id === roomId
+          ? { ...r, status: "Disponible", appointment: undefined }
+          : r
+      )
+    );
+    showToast("Consultorio liberado y disponible para nueva cita.");
+  };
+
+  // 3. Law Firm Lawyers Actions
+  const scheduleLegalConsultation = (
+    lawyerId: string,
+    consultation: Omit<LegalConsultation, "id">,
+    startNow = false
+  ) => {
+    const created: LegalConsultation = {
+      ...consultation,
+      id: `leg-${Date.now()}`,
+    };
+    setLawyers((prev) =>
+      prev.map((l) =>
+        l.id === lawyerId
+          ? {
+              ...l,
+              status: startNow
+                ? "En Consulta"
+                : l.status === "En Consulta"
+                ? "En Consulta"
+                : "Próxima cita hoy",
+              consultationsToday: [...l.consultationsToday, created],
+            }
+          : l
+      )
+    );
+    showToast(
+      `Consulta agendada: ${created.clientName} (${created.caseType} · ${created.time}).`
+    );
+  };
+
+  const releaseLawyerSlot = (lawyerId: string) => {
+    setLawyers((prev) =>
+      prev.map((l) => {
+        if (l.id !== lawyerId) return l;
+        const remaining = l.consultationsToday.slice(1);
+        return {
+          ...l,
+          status: remaining.length > 0 ? "Próxima cita hoy" : "Disponible",
+          consultationsToday: remaining,
+        };
+      })
+    );
+    showToast("Consulta finalizada y agenda del abogado actualizada.");
+  };
+
+  // 4. Real Estate Properties Actions
+  const schedulePropertyVisit = (
+    propertyId: string,
+    visit: PropertyVisit,
+    markNegotiation = false
+  ) => {
+    setRealEstateProperties((prev) =>
+      prev.map((p) =>
+        p.id === propertyId
+          ? {
+              ...p,
+              interestedCount: p.interestedCount + 1,
+              visitsTodayCount: p.visitsTodayCount + 1,
+              status: markNegotiation
+                ? "En Negociación / Apartada"
+                : "Visita Agendada",
+              visit,
+            }
+          : p
+      )
+    );
+    showToast(
+      `Visita agendada para ${visit.visitorName} (${visit.timeSlot})${
+        visit.advisorName ? ` · Asesor: ${visit.advisorName}` : ""
+      }.`
+    );
+  };
+
+  const releasePropertyVisit = (propertyId: string) => {
+    setRealEstateProperties((prev) =>
+      prev.map((p) =>
+        p.id === propertyId
+          ? {
+              ...p,
+              status: "Disponible para Visita",
+              visit: undefined,
+            }
+          : p
+      )
+    );
+    showToast("Visita finalizada. Propiedad marcada como Disponible para Visita.");
+  };
+
+  // 5. Barbershop Barbers Actions
+  const scheduleBarberAppointment = (
+    barberId: string,
+    appointment: Omit<BarberAppointment, "id">,
+    startNow = false
+  ) => {
+    const created: BarberAppointment = {
+      ...appointment,
+      id: `ba-${Date.now()}`,
+    };
+    setBarbers((prev) =>
+      prev.map((b) =>
+        b.id === barberId
+          ? {
+              ...b,
+              status: startNow
+                ? "Atendiendo ahora"
+                : b.status === "Atendiendo ahora"
+                ? "Atendiendo ahora"
+                : "Próxima cita hoy",
+              appointmentsToday: [...b.appointmentsToday, created],
+            }
+          : b
+      )
+    );
+    showToast(
+      `Turno agendado: ${created.clientName} — ${created.service} (${created.time}).`
+    );
+  };
+
+  const releaseBarberChair = (barberId: string) => {
+    setBarbers((prev) =>
+      prev.map((b) => {
+        if (b.id !== barberId) return b;
+        const remaining = b.appointmentsToday.slice(1);
+        return {
+          ...b,
+          status: remaining.length > 0 ? "Próxima cita hoy" : "Disponible",
+          appointmentsToday: remaining,
+        };
+      })
+    );
+    showToast("Silla liberada y estado del barbero actualizado.");
+  };
+
   // Recharge modal & Stripe flow
   const openRechargeModal = (presetAmount = 50) => {
     setRechargePresetAmount(presetAmount);
@@ -545,13 +809,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     if (industry === "inmobiliaria") {
       if (lower.includes("precio") || lower.includes("ficha") || lower.includes("brochure") || lower.includes("plano") || lower.includes("pdf")) {
-        return `¡Con gusto, ${firstName}! 🏢 Acabo de adjuntar la ficha técnica PDF de Torre Alba y Distrito Roma (unidades desde $195,000 USD con 9.5% de plusvalía anual). ¿Buscas la propiedad con crédito hipotecario o pago de contado para preparar tu cotización exacta?`;
+        return `¡Con gusto, ${firstName}! 🏢 Acabo de adjuntar la ficha técnica PDF de Torre Mirador y Edificio Central (unidades desde $195,000 USD). ¿Buscas la propiedad con crédito hipotecario o pago de contado para preparar tu cotización exacta?`;
       }
-      return `¡Excelente, ${firstName}! En ${ds.businessName} tenemos visitas privadas al showroom disponibles este Viernes a las 16:00 hrs y Sábado a las 11:00 AM. ¿Cuál día prefieres para reservar tu recorrido con un asesor senior?`;
+      return `¡Excelente, ${firstName}! En ${ds.businessName} tenemos visitas privadas disponibles este Viernes a las 16:00 hrs y Sábado a las 11:00 AM. ¿Cuál día prefieres para reservar tu recorrido con un asesor?`;
+    }
+
+    if (industry === "abogados") {
+      if (lower.includes("despido") || lower.includes("laboral") || lower.includes("finiquito") || lower.includes("trabajo") || lower.includes("renuncia")) {
+        return `${firstName}, en materia Laboral te recomiendo no firmar ningún documento antes de revisarlo. Nuestro titular en Derecho Laboral, el Lic. Ricardo Salazar, tiene espacio hoy a las 16:30 hrs o mañana 11:00 AM (Consulta pagada $95 USD, presencial o videollamada). ¿Te reservo ese espacio?`;
+      }
+      if (lower.includes("divorcio") || lower.includes("custodia") || lower.includes("pension") || lower.includes("pensión") || lower.includes("familiar")) {
+        return `Entiendo ${firstName}. Nuestra especialista en Derecho Familiar, la Lic. Sofía Mendoza, maneja convenios y juicios familiares con total confidencialidad. Tiene espacio hoy a las 17:30 hrs o mañana 10:00 AM. ¿Prefieres consulta presencial o por videollamada?`;
+      }
+      if (lower.includes("contrato") || lower.includes("mercantil") || lower.includes("empresa") || lower.includes("arrendamiento") || lower.includes("civil")) {
+        return `¡Con gusto, ${firstName}! ⚖️ Nuestros especialistas en Civil y Mercantil (Lic. Camila Vega y Lic. Fernando Ríos) realizan revisión y redacción de contratos comerciales y de arrendamiento. El Lic. Fernando Ríos tiene disponibilidad inmediata hoy mismo. ¿Deseas agendar tu consulta?`;
+      }
+      if (lower.includes("penal") || lower.includes("citatorio") || lower.includes("denuncia") || lower.includes("urgente")) {
+        return `${firstName}, por tratarse de un asunto Penal prioritario, nuestro titular el Lic. Andrés Morales está disponible para atención inmediata. ¿Me confirmas si deseas videollamada urgente o acudir al despacho hoy?`;
+      }
+      return `Bienvenido a ${ds.businessName} ⚖️, ${firstName}. Para asignarte al abogado especialista correcto (Laboral, Familiar, Penal, Civil o Mercantil), cuéntame brevemente tu caso y si prefieres consulta presencial o por videollamada.`;
     }
 
     // Barbería
-    return `¡Qué tal, ${firstName}! 💈 En ${ds.businessName} tengo espacio libre hoy con Santi a las 17:30 hrs y con Alex a las 19:00 hrs (Combo Corte Fade + Barba $32 USD). ¿Te aparto alguno de esos horarios ahora mismo?`;
+    return `¡Qué tal, ${firstName}! 💈 En ${ds.businessName} tengo espacio libre hoy con Mateo Rojas a las 17:30 hrs y con Diego Vargas ahora mismo (Combo Corte Fade + Barba $32 USD). ¿Te aparto alguno de esos horarios?`;
   };
 
   // Conversations actions
@@ -812,10 +1092,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       },
       inmobiliaria: {
         contact: "Arq. Luis Benítez",
-        waDetail: "Lead Calificado + Visita - Arq. Luis Benítez (Torre Alba)",
+        waDetail: "Lead Calificado + Visita - Arq. Luis Benítez (Torre Mirador)",
         callDetail: "Pre-calificación Voz IA - Arq. Luis Benítez ($350k USD)",
         outcome: "Visita Agendada",
         booking: "Sábado 12 Dic, 12:30 hrs - Recorrido Showroom",
+      },
+      abogados: {
+        contact: "Lic. Mariana Fuentes",
+        waDetail: "Consulta Pagada - Mariana Fuentes (Mercantil · Lic. Ríos)",
+        callDetail: "Consulta Legal por Voz - Mariana Fuentes (Contrato Socios)",
+        outcome: "Consulta Agendada",
+        booking: "Hoy 18:00 hrs · Lic. Fernando Ríos (Videollamada Mercantil)",
       },
     };
 
@@ -1006,6 +1293,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         reserveRestaurantTable,
         releaseRestaurantTable,
         markTableOccupied,
+        clinicRooms,
+        assignClinicAppointment,
+        startClinicConsultation,
+        releaseClinicRoom,
+        lawyers,
+        scheduleLegalConsultation,
+        releaseLawyerSlot,
+        realEstateProperties,
+        schedulePropertyVisit,
+        releasePropertyVisit,
+        barbers,
+        scheduleBarberAppointment,
+        releaseBarberChair,
         conversations: currentDataset.conversations,
         typingConversationId,
         toggleConversationAI,

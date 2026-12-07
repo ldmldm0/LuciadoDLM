@@ -42,6 +42,15 @@ export const DEMO_SESSION_PROFILES: Record<IndustryKey, AuthSession> = {
     avatarInitials: "SM",
     defaultIndustry: "barberia",
   },
+  abogados: {
+    userId: "usr_owner_law_01",
+    organizationId: "org_salazar_legal",
+    name: "Lic. Ricardo Salazar",
+    email: "abogados@demo.com",
+    role: "client",
+    avatarInitials: "RS",
+    defaultIndustry: "abogados",
+  },
 };
 
 export function readStoredDemoSession(): AuthSession | null {
@@ -89,6 +98,7 @@ export function isValidIndustry(val: string | null | undefined): val is Industry
     val === "clinica" ||
     val === "restaurante" ||
     val === "inmobiliaria" ||
-    val === "barberia"
+    val === "barberia" ||
+    val === "abogados"
   );
 }

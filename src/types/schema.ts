@@ -1,4 +1,9 @@
-export type IndustryKey = "clinica" | "restaurante" | "barberia" | "inmobiliaria";
+export type IndustryKey =
+  | "clinica"
+  | "restaurante"
+  | "barberia"
+  | "inmobiliaria"
+  | "abogados";
 
 export type UserRole = "client" | "superadmin";
 
@@ -19,9 +24,9 @@ export interface AuthSession {
 export interface DailyUsagePoint {
   date: string;
   label: string;
-  whatsapp: number; // conversaciones
-  llamadas: number; // minutos de voz IA
-  tokens: number;   // kTokens
+  whatsapp: number;
+  llamadas: number;
+  tokens: number;
   costoUsd: number;
 }
 
@@ -51,7 +56,7 @@ export interface OmnichannelConversation {
   contactEmail: string;
   avatarInitials: string;
   channel: "WhatsApp";
-  aiEnabled: boolean; // Interruptor: IA Activa (Simulador Bot) / Control Humano
+  aiEnabled: boolean;
   requiresHumanAlert: boolean;
   lastMessage: string;
   lastTime: string;
@@ -94,11 +99,18 @@ export interface AgentConfig {
   assistantName: string;
   voiceProfile: string;
   systemPrompt: string;
-  tone: "Profesional y Empático" | "Cercano y Dinámico" | "Ejecutivo y Formal" | "Comercial y Persuasivo";
+  tone:
+    | "Profesional y Empático"
+    | "Cercano y Dinámico"
+    | "Ejecutivo y Formal"
+    | "Comercial y Persuasivo";
   businessDays: string[];
   openHour: string;
   closeHour: string;
-  afterHoursBehavior: "Responder y agendar 24/7" | "Tomar recado y avisar al equipo" | "Solo responder FAQs";
+  afterHoursBehavior:
+    | "Responder y agendar 24/7"
+    | "Tomar recado y avisar al equipo"
+    | "Solo responder FAQs";
   handoffKeywords: string;
   welcomeMessage: string;
 }
@@ -186,14 +198,14 @@ export interface IndustryDataset {
   consumptionBreakdown: ProviderConsumptionBreakdown[];
 }
 
-// Specialized Restaurant Tables, Chairs & Strict Time-Block Reservations
+// 1. Restaurant Operational Board (Preserved intact)
 export type TableStatus = "Disponible" | "Reservada" | "Ocupada";
 
 export interface TableReservation {
   guestName: string;
   partySize: number;
-  timeSlot: string;     // e.g. "14:00 - 16:00"
-  releaseTime: string;  // e.g. "16:00 hrs"
+  timeSlot: string;
+  releaseTime: string;
   source: "Asistente IA" | "Reserva Manual" | "Walk-in";
   notes?: string;
 }
@@ -204,9 +216,128 @@ export interface RestaurantTable {
   label: string;
   seats: number;
   zone: "Salón Principal" | "Terraza" | "Salón VIP";
-  isBackupWalkIn: boolean; // 3 mesas marcadas como Reserva de Respaldo (Walk-in)
+  isBackupWalkIn: boolean;
   status: TableStatus;
   reservation?: TableReservation;
+}
+
+// 2. Clinic / Hospital Operational Board ("Reservas de Clínica")
+export type MedicalSpecialty =
+  | "Medicina General"
+  | "Odontología"
+  | "Pediatría"
+  | "Cardiología"
+  | "Dermatología"
+  | "Urgencias";
+
+export type ClinicRoomStatus = "Disponible" | "Reservada" | "En Consulta";
+
+export interface ClinicAppointment {
+  patientName: string;
+  reason: string;
+  timeSlot: string;
+  endTime: string;
+  source: "Asistente IA" | "Agenda Manual";
+}
+
+export interface ClinicRoom {
+  id: string;
+  name: string;
+  specialty: MedicalSpecialty;
+  doctorName: string;
+  floor: string;
+  status: ClinicRoomStatus;
+  appointment?: ClinicAppointment;
+}
+
+// 3. Law Firm Operational Board ("Abogados y Consultas")
+export type LegalSpecialty =
+  | "Laboral"
+  | "Familiar"
+  | "Penal"
+  | "Civil"
+  | "Mercantil / Contratos";
+
+export type LawyerStatus = "Disponible" | "En Consulta" | "Próxima cita hoy";
+
+export interface LegalConsultation {
+  id: string;
+  time: string;
+  clientName: string;
+  caseTitle: string;
+  caseType: LegalSpecialty;
+  modality: "Presencial" | "Videollamada";
+  isPaid: boolean;
+}
+
+export interface LawyerProfile {
+  id: string;
+  number: number;
+  name: string;
+  specialty: LegalSpecialty;
+  avatarId: string;
+  status: LawyerStatus;
+  consultationsToday: LegalConsultation[];
+}
+
+// 4. Real Estate Operational Board ("Propiedades y Visitas")
+export type PropertyCategory =
+  | "Torre Mirador"
+  | "Edificio Central"
+  | "Residencial Bosque"
+  | "Casas";
+
+export type PropertyStatus =
+  | "Disponible para Visita"
+  | "Visita Agendada"
+  | "En Negociación / Apartada";
+
+export interface RealEstateAdvisor {
+  id: string;
+  name: string;
+  avatarId: string;
+}
+
+export interface PropertyVisit {
+  visitorName: string;
+  timeSlot: string;
+  advisorId?: string;
+  advisorName?: string;
+  advisorAvatarId?: string;
+  notes?: string;
+}
+
+export interface RealEstateProperty {
+  id: string;
+  building: PropertyCategory;
+  unitLabel: string;
+  priceLabel: string;
+  specs: string;
+  interestedCount: number;
+  visitsTodayCount: number;
+  status: PropertyStatus;
+  visit?: PropertyVisit;
+}
+
+// 5. Barbershop Operational Board ("Barberos y Turnos")
+export type BarberStatus = "Disponible" | "Atendiendo ahora" | "Próxima cita hoy";
+
+export interface BarberAppointment {
+  id: string;
+  time: string;
+  clientName: string;
+  service: string;
+  priceUsd: number;
+}
+
+export interface BarberProfile {
+  id: string;
+  number: number;
+  name: string;
+  specialty: string;
+  avatarId: string;
+  status: BarberStatus;
+  appointmentsToday: BarberAppointment[];
 }
 
 // Multi-Tenant Organization model for Superadmin panel

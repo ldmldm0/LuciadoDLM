@@ -96,6 +96,7 @@ export default function SuperadminView() {
     const industryLabels: Record<IndustryKey | "b2b", string> = {
       clinica: "Clínica Médica",
       restaurante: "Restaurante",
+      abogados: "Despacho de Abogados",
       barberia: "Barbería / Estética",
       inmobiliaria: "Inmobiliaria",
       b2b: "Empresa B2B",
@@ -675,6 +676,7 @@ export default function SuperadminView() {
                   >
                     <option value="clinica">Clínica Médica</option>
                     <option value="restaurante">Restaurante</option>
+                    <option value="abogados">Despacho de Abogados</option>
                     <option value="barberia">Barbería / Estética</option>
                     <option value="inmobiliaria">Inmobiliaria</option>
                     <option value="b2b">Empresa B2B</option>
