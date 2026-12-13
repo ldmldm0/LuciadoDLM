@@ -4,31 +4,52 @@ import React, { useEffect, useState } from "react";
 import { useApp } from "@/context/AppContext";
 import {
   BellRing,
+  Bot,
   Building2,
   CheckCircle2,
+  Mail,
   MessageCircle,
   PhoneForwarded,
   Save,
   Send,
   Smartphone,
-  Webhook,
+  Sparkles,
 } from "lucide-react";
 
 export default function SettingsView() {
-  const { businessConfig, updateBusinessConfig, activeIndustry, showToast } =
-    useApp();
+  const {
+    businessConfig,
+    updateBusinessConfig,
+    agentConfig,
+    updateAssistantName,
+    openOnboarding,
+    activeIndustry,
+    showToast,
+  } = useApp();
 
   const [formState, setFormState] = useState(businessConfig);
+  const [assistantNameDraft, setAssistantNameDraft] = useState(
+    agentConfig.assistantName
+  );
 
   useEffect(() => {
     setFormState(businessConfig);
-  }, [activeIndustry, businessConfig.businessName, businessConfig.brandName]);
+    setAssistantNameDraft(agentConfig.assistantName);
+  }, [
+    activeIndustry,
+    businessConfig.businessName,
+    businessConfig.notificationEmail,
+    agentConfig.assistantName,
+  ]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     updateBusinessConfig(formState);
+    if (assistantNameDraft.trim()) {
+      updateAssistantName(assistantNameDraft.trim());
+    }
     showToast(
-      "Configuración del negocio, canales y umbrales de alerta guardados en PostgreSQL."
+      `Configuración de "${formState.businessName}" y asistente "${assistantNameDraft.trim()}" guardados correctamente.`
     );
   };
 
@@ -41,21 +62,31 @@ export default function SettingsView() {
             Configuración del Negocio y Conexiones
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Personaliza los datos de tu organización, canales de WhatsApp / Telefonía SIP y alertas automáticas de saldo bajo.
+            Edita los datos comerciales de tu negocio, el nombre de tu Asistente IA, canales conectados y alertas de saldo bajo.
           </p>
         </div>
 
-        <button
-          type="submit"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs sm:text-sm font-semibold px-5 py-2.5 shadow-xs transition-colors self-start cursor-pointer"
-        >
-          <Save className="h-4 w-4" />
-          <span>Guardar Cambios</span>
-        </button>
+        <div className="flex items-center gap-2.5 self-start">
+          <button
+            type="button"
+            onClick={openOnboarding}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold px-3.5 py-2.5 transition-colors cursor-pointer"
+          >
+            <Sparkles className="h-4 w-4 text-[#0D9488]" />
+            <span>Asistente de bienvenida</span>
+          </button>
+          <button
+            type="submit"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs sm:text-sm font-semibold px-5 py-2.5 shadow-xs transition-colors cursor-pointer"
+          >
+            <Save className="h-4 w-4" />
+            <span>Guardar Cambios</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Business Data & Low Balance Alert (6 cols) */}
+        {/* Left Column: Business Data, Editable AI Name & Low Balance Alert (6 cols) */}
         <div className="lg:col-span-6 space-y-6">
           <div className="rounded-2xl bg-white p-6 border border-slate-200/90 shadow-xs space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
@@ -64,10 +95,10 @@ export default function SettingsView() {
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Datos de la Organización & Marca Blanca
+                  Identidad del Negocio y Asistente IA
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Información utilizada por el asistente IA al presentarse con tus clientes
+                  Se refleja en tiempo real en el encabezado y en las conversaciones del chat
                 </p>
               </div>
             </div>
@@ -83,27 +114,31 @@ export default function SettingsView() {
                   onChange={(e) =>
                     setFormState({ ...formState, businessName: e.target.value })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-800 focus:border-[#0D9488] focus:outline-hidden"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-800 focus:border-[#0D9488] focus:outline-hidden"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Nombre de Marca Blanca (Sidebar)
+                <label
+                  htmlFor="settings-assistant-name"
+                  className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1"
+                >
+                  <Bot className="h-3.5 w-3.5 text-[#0D9488]" />
+                  <span>Nombre del Asistente IA</span>
                 </label>
                 <input
+                  id="settings-assistant-name"
                   type="text"
-                  value={formState.brandName}
-                  onChange={(e) =>
-                    setFormState({ ...formState, brandName: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-800 focus:border-[#0D9488] focus:outline-hidden"
+                  value={assistantNameDraft}
+                  onChange={(e) => setAssistantNameDraft(e.target.value)}
+                  placeholder="Ej. Sofía · Recepcionista IA"
+                  className="w-full rounded-xl border border-teal-200 bg-teal-50/30 px-3.5 py-2 text-sm font-semibold text-slate-900 focus:border-[#0D9488] focus:bg-white focus:outline-hidden"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Giro / Especialidad
+                  Especialidad / Giro
                 </label>
                 <input
                   type="text"
@@ -116,14 +151,18 @@ export default function SettingsView() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Identificación Fiscal / RFC / NIF
+                <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1">
+                  <Mail className="h-3.5 w-3.5 text-[#0D9488]" />
+                  <span>Correo para Notificaciones</span>
                 </label>
                 <input
-                  type="text"
-                  value={formState.taxId}
+                  type="email"
+                  value={formState.notificationEmail}
                   onChange={(e) =>
-                    setFormState({ ...formState, taxId: e.target.value })
+                    setFormState({
+                      ...formState,
+                      notificationEmail: e.target.value,
+                    })
                   }
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-800 focus:border-[#0D9488] focus:outline-hidden"
                 />
@@ -137,7 +176,10 @@ export default function SettingsView() {
                   type="text"
                   value={formState.address}
                   onChange={(e) =>
-                    setFormState({ ...formState, address: e.target.value })
+                    setFormState({
+                      ...formState,
+                      address: e.target.value,
+                    })
                   }
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-800 focus:border-[#0D9488] focus:outline-hidden"
                 />
@@ -145,7 +187,7 @@ export default function SettingsView() {
             </div>
           </div>
 
-          {/* Low Balance Threshold */}
+          {/* Low Balance Threshold ($10 USD default) */}
           <div className="rounded-2xl bg-white p-6 border border-slate-200/90 shadow-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
@@ -154,10 +196,10 @@ export default function SettingsView() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">
-                    Umbral de Alerta de Saldo Bajo
+                    Alerta Automática de Saldo Bajo ($10 USD)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Notificación preventiva por WhatsApp para evitar pausas del asistente
+                    Aviso por correo y WhatsApp para evitar pausas del asistente
                   </p>
                 </div>
               </div>
@@ -168,22 +210,22 @@ export default function SettingsView() {
             </div>
 
             <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <div>
                   <label className="text-sm font-bold text-slate-900 block">
-                    Avisar por WhatsApp cuando el saldo baje de:
+                    Enviar aviso automático cuando el saldo baje de:
                   </label>
                   <span className="text-xs text-slate-500">
-                    Dispara un workflow automático de n8n al móvil del dueño
+                    Se notifica al correo <strong>{formState.notificationEmail}</strong> y por WhatsApp
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-teal-300 text-[#0D9488] font-extrabold text-lg">
+                <div className="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-teal-300 text-[#0D9488] font-extrabold text-lg shrink-0">
                   <span>$</span>
                   <input
                     type="number"
-                    min="1"
+                    min="5"
                     max="50"
-                    step="0.5"
+                    step="1"
                     value={formState.lowBalanceThresholdUsd}
                     onChange={(e) =>
                       setFormState({
@@ -191,7 +233,7 @@ export default function SettingsView() {
                         lowBalanceThresholdUsd: Number(e.target.value),
                       })
                     }
-                    className="w-16 text-right focus:outline-hidden"
+                    className="w-14 text-right focus:outline-hidden"
                     aria-label="Umbral de saldo bajo en USD"
                   />
                   <span className="text-xs font-bold text-slate-500">USD</span>
@@ -200,8 +242,8 @@ export default function SettingsView() {
 
               <input
                 type="range"
-                min="1"
-                max="25"
+                min="5"
+                max="30"
                 step="1"
                 value={formState.lowBalanceThresholdUsd}
                 onChange={(e) =>
@@ -236,7 +278,7 @@ export default function SettingsView() {
                     type="button"
                     onClick={() =>
                       showToast(
-                        `Alerta de prueba enviada al ${formState.lowBalanceNotifyPhone}: "Aviso: Tu saldo en ${formState.businessName} es menor a $${formState.lowBalanceThresholdUsd.toFixed(2)} USD".`
+                        `Alerta de prueba enviada a ${formState.notificationEmail} y WhatsApp ${formState.lowBalanceNotifyPhone} (umbral $${formState.lowBalanceThresholdUsd.toFixed(2)} USD).`
                       )
                     }
                     className="w-full py-2 px-3 rounded-xl bg-white hover:bg-teal-50 text-[#0D9488] border border-teal-200 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
@@ -250,7 +292,7 @@ export default function SettingsView() {
           </div>
         </div>
 
-        {/* Right Column: WhatsApp Status, Voice Line & Webhook (6 cols) */}
+        {/* Right Column: WhatsApp & Voice Line Connections (6 cols) */}
         <div className="lg:col-span-6 space-y-6">
           <div className="rounded-2xl bg-white p-6 border border-slate-200/90 shadow-xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -260,10 +302,10 @@ export default function SettingsView() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">
-                    Conexión Oficial de WhatsApp (Meta)
+                    Conexión Oficial de WhatsApp
                   </h3>
                   <p className="text-xs text-slate-500">
-                    WhatsApp Business Cloud API conectado al Inbox y n8n
+                    Línea oficial conectada a tu bandeja omnicanal
                   </p>
                 </div>
               </div>
@@ -306,7 +348,7 @@ export default function SettingsView() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  ID de Cuenta WABA (Meta)
+                  ID de Cuenta WhatsApp
                 </label>
                 <input
                   type="text"
@@ -325,8 +367,8 @@ export default function SettingsView() {
             <div className="flex items-center justify-between pt-1 text-xs">
               <span className="text-slate-500 flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-[#0D9488]" />
-                Calidad de número Meta:{" "}
-                <strong className="text-slate-800">Alta (Verde)</strong>
+                Estado del número:{" "}
+                <strong className="text-slate-800">Calidad Alta (Verde)</strong>
               </span>
               <button
                 type="button"
@@ -340,7 +382,7 @@ export default function SettingsView() {
               >
                 {formState.whatsappConnected
                   ? "Simular desconexión"
-                  : "Reconectar API"}
+                  : "Reconectar línea"}
               </button>
             </div>
           </div>
@@ -353,10 +395,10 @@ export default function SettingsView() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">
-                    Línea de Llamadas IA (Vapi / Twilio)
+                    Línea de Llamadas Telefónicas IA
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Modo de recepción telefónica del negocio
+                    Modo de recepción telefónica de tu negocio
                   </p>
                 </div>
               </div>
@@ -395,7 +437,7 @@ export default function SettingsView() {
                     <p className="text-[11px] text-slate-500 mt-1">
                       {mode === "Desvío activo"
                         ? "Desvía llamadas cuando recepción está ocupada o fuera de horario."
-                        : "Número SIP dedicado 100% atendido por el agente de voz IA."}
+                        : "Número dedicado atendido 100% por tu asistente de voz IA."}
                     </p>
                   </button>
                 );
@@ -405,7 +447,7 @@ export default function SettingsView() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Teléfono Fijo del Negocio (Origen)
+                  Teléfono Fijo del Negocio
                 </label>
                 <input
                   type="text"
@@ -422,7 +464,7 @@ export default function SettingsView() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Número Virtual Asignado (Twilio/Vapi)
+                  Número Virtual Asignado
                 </label>
                 <input
                   type="text"
@@ -436,21 +478,6 @@ export default function SettingsView() {
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-mono text-slate-800 focus:border-[#0D9488] focus:outline-hidden"
                 />
               </div>
-            </div>
-
-            <div className="pt-2">
-              <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1.5">
-                <Webhook className="h-3.5 w-3.5 text-[#0D9488]" />
-                Endpoint Webhook Individual (n8n / PostgreSQL)
-              </label>
-              <input
-                type="text"
-                value={formState.n8nWebhookUrl}
-                onChange={(e) =>
-                  setFormState({ ...formState, n8nWebhookUrl: e.target.value })
-                }
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-mono text-slate-700 focus:border-[#0D9488] focus:outline-hidden"
-              />
             </div>
           </div>
         </div>

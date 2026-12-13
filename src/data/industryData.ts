@@ -342,21 +342,39 @@ export const INDUSTRY_DATASETS: Record<IndustryKey, IndustryDataset> = {
       },
     ],
     agentConfig: {
-      assistantName: "Sofía (Recepcionista Dental IA)",
-      voiceProfile: "Valeria - Español Neutro Cálido (ElevenLabs)",
+      assistantName: "Sofía · Recepcionista IA",
+      voiceProfile: "Valeria - Español Neutro Cálido",
       tone: "Profesional y Empático",
       businessDays: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"],
       openHour: "09:00",
       closeHour: "19:30",
       afterHoursBehavior: "Responder y agendar 24/7",
       handoffKeywords: "dolor agudo, sangrado, urgencia, hablar con doctora, factura internacional",
-      welcomeMessage: "¡Hola! Soy Sofía, asistente virtual de Clínica Dental Sonrisa 🦷. ¿Deseas agendar una cita, consultar precios o reagendar un turno?",
-      systemPrompt: `Eres Sofía, la asistente virtual de recepción de Clínica Dental Sonrisa.
-OBJETIVOS PRINCIPALES:
-1. Responder dudas sobre tratamientos (Limpieza $55 USD, Blanqueamiento LED $180 USD, Valoración Ortodoncia $35 USD, Implantes).
-2. Consultar disponibilidad en tiempo real vía webhook n8n y agendar citas solicitando: Nombre completo, motivo de consulta y horario preferido.
-3. Si el paciente reporta dolor intenso, inflamación severa o sangrado post-operatorio, pausa la automatización y deriva inmediatamente a Control Humano con etiqueta de urgencia.
-4. Nunca emitas diagnósticos médicos ni recetes medicamentos.`,
+      handoffRules: [
+        "Derivar de inmediato si el paciente menciona dolor intenso, fiebre o sangrado post-operatorio.",
+        "Transferir a administración cuando soliciten facturas para aseguradoras extranjeras.",
+        "Nunca emitir diagnósticos médicos ni recetar medicamentos.",
+      ],
+      welcomeMessage: "¡Hola! Soy Sofía, recepcionista virtual de Clínica Dental Sonrisa 🦷. ¿Deseas agendar una cita, consultar precios o reagendar un turno?",
+      services: [
+        { id: "srv-c1", name: "Limpieza Dental Ultrasónica", priceLabel: "$55 USD", durationLabel: "45 min" },
+        { id: "srv-c2", name: "Blanqueamiento Dental LED", priceLabel: "$180 USD", durationLabel: "50 min" },
+        { id: "srv-c3", name: "Valoración de Ortodoncia", priceLabel: "$35 USD", durationLabel: "30 min" },
+        { id: "srv-c4", name: "Evaluación de Implante Dental", priceLabel: "$60 USD", durationLabel: "45 min" },
+      ],
+      faqs: [
+        {
+          id: "faq-c1",
+          question: "¿Cuentan con estacionamiento?",
+          answer: "Sí, el edificio tiene valet parking en la entrada principal con tarifa preferencial sellando tu boleto en recepción.",
+        },
+        {
+          id: "faq-c2",
+          question: "¿Qué formas de pago aceptan?",
+          answer: "Aceptamos tarjetas de crédito/débito, transferencias y planes a meses sin intereses en tratamientos de ortodoncia e implantes.",
+        },
+      ],
+      systemPrompt: "Asistente de recepción clínica para Clínica Dental Sonrisa.",
     },
     teamMembers: [
       {
@@ -702,20 +720,38 @@ OBJETIVOS PRINCIPALES:
       },
     ],
     agentConfig: {
-      assistantName: "Camila (Hostess IA La Brasa)",
-      voiceProfile: "Camila - Español Dinámico y Cordial (ElevenLabs)",
+      assistantName: "Camila · Hostess IA",
+      voiceProfile: "Camila - Español Dinámico y Cordial",
       tone: "Cercano y Dinámico",
       businessDays: ["Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
       openHour: "13:00",
       closeHour: "23:30",
       afterHoursBehavior: "Responder y agendar 24/7",
       handoffKeywords: "evento privado, más de 15 personas, queja, gerente, factura",
+      handoffRules: [
+        "Transferir al Gerente de Eventos para grupos mayores a 14 personas o reserva del Salón Cava.",
+        "Proteger las 3 mesas de respaldo Walk-in salvo que el encargado active su uso.",
+        "Derivar inmediatamente cualquier queja de servicio o solicitud de factura corporativa.",
+      ],
       welcomeMessage: "¡Hola! Bienvenido a Restaurante La Brasa 🔥🥩. Soy Camila, tu hostess virtual. ¿Te ayudo a reservar mesa o prefieres ver la carta?",
-      systemPrompt: `Eres Camila, la hostess virtual de Restaurante La Brasa (Parrilla Argentina y Vinos).
-OBJETIVOS PRINCIPALES:
-1. Gestionar reservaciones de 1 a 14 personas verificando disponibilidad en terraza o salón principal.
-2. Informar sobre cortes estrella (Rib Eye Prime, Vacío, Entraña), opciones sin gluten/vegetarianas, valet parking y terraza pet-friendly.
-3. Para grupos de 15 o más personas o eventos corporativos en Salón Cava, captura fecha y pax y transfiere a Control Humano (Gerente de Eventos).`,
+      services: [
+        { id: "srv-r1", name: "Reserva Mesa Salón o Terraza (1-14 pax)", priceLabel: "Sin cargo", durationLabel: "Bloque 2 hrs" },
+        { id: "srv-r2", name: "Menú Degustación Parrilla Prime", priceLabel: "$65 USD / pax", durationLabel: "3 tiempos" },
+        { id: "srv-r3", name: "Salón Cava Privado + Maridaje", priceLabel: "$70 USD / pax", durationLabel: "15 a 45 pax" },
+      ],
+      faqs: [
+        {
+          id: "faq-r1",
+          question: "¿Tienen opciones sin gluten o vegetarianas?",
+          answer: "Sí, todos nuestros cortes a la parrilla son 100% libres de gluten y ofrecemos provoleta, vegetales al grill y pastas artesanales.",
+        },
+        {
+          id: "faq-r2",
+          question: "¿La terraza es pet-friendly y tienen valet parking?",
+          answer: "Sí, nuestra terraza es 100% pet-friendly con tazón de agua para tu mascota y contamos con valet parking directo en la entrada.",
+        },
+      ],
+      systemPrompt: "Hostess virtual para Restaurante La Brasa.",
     },
     teamMembers: [
       {
@@ -954,20 +990,38 @@ OBJETIVOS PRINCIPALES:
       },
     ],
     agentConfig: {
-      assistantName: "Leo (Concierge Estilo Urbano)",
-      voiceProfile: "Mateo - Español Urbano Cercano (ElevenLabs)",
+      assistantName: "Leo · Concierge IA",
+      voiceProfile: "Mateo - Español Urbano Cercano",
       tone: "Cercano y Dinámico",
       businessDays: ["Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
       openHour: "10:00",
       closeHour: "21:00",
       afterHoursBehavior: "Responder y agendar 24/7",
       handoffKeywords: "boda, grupo, queja, comprar productos mayoreo",
+      handoffRules: [
+        "Transferir a Control Humano cuando soliciten paquetes privados de boda o grupos de más de 4 sillas.",
+        "Enviar recordatorio automático 2 horas antes del turno para evitar inasistencias.",
+      ],
       welcomeMessage: "¡Hola! Bienvenido a Barbería Estilo Urbano 💈✂️. Soy Leo, tu asistente IA. ¿Con qué barbero y horario te agendamos hoy?",
-      systemPrompt: `Eres Leo, el asistente virtual de Barbería Estilo Urbano.
-OBJETIVOS PRINCIPALES:
-1. Agendar turnos indicando servicio (Corte Fade $22 USD, Barba Toalla Caliente $16 USD, Combo $32 USD) y barbero preferido (Santi, Diego o Alex).
-2. Reagendar o cancelar turnos enviando confirmación automática por WhatsApp.
-3. Si solicitan paquetes de bodas o eventos privados, derivar a Control Humano.`,
+      services: [
+        { id: "srv-b1", name: "Combo Corte Fade + Barba", priceLabel: "$32 USD", durationLabel: "50 min" },
+        { id: "srv-b2", name: "Corte Clásico / Tijera", priceLabel: "$22 USD", durationLabel: "35 min" },
+        { id: "srv-b3", name: "Perfilado de Barba + Toalla Caliente", priceLabel: "$16 USD", durationLabel: "25 min" },
+        { id: "srv-b4", name: "Corte & Ritual Spa Premium", priceLabel: "$45 USD", durationLabel: "70 min" },
+      ],
+      faqs: [
+        {
+          id: "faq-b1",
+          question: "¿Puedo elegir a mi barbero favorito?",
+          answer: "¡Claro! Puedes agendar directamente con Mateo Rojas, Lucas Mendoza, Diego Vargas, Julián Castro o Santiago Ortiz según su disponibilidad.",
+        },
+        {
+          id: "faq-b2",
+          question: "¿Qué incluye el servicio?",
+          answer: "Todos los servicios incluyen bebida de cortesía (café, cerveza artesanal o agua) y lavado capilar.",
+        },
+      ],
+      systemPrompt: "Asistente virtual para Barbería Estilo Urbano.",
     },
     teamMembers: [
       {
@@ -1221,20 +1275,37 @@ OBJETIVOS PRINCIPALES:
       },
     ],
     agentConfig: {
-      assistantName: "Elena (Asesora Inmobiliaria IA)",
-      voiceProfile: "Elena - Español Ejecutivo Persuasivo (ElevenLabs)",
+      assistantName: "Elena · Asesora IA",
+      voiceProfile: "Elena - Español Ejecutivo Persuasivo",
       tone: "Comercial y Persuasivo",
       businessDays: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
       openHour: "09:00",
       closeHour: "20:00",
       afterHoursBehavior: "Responder y agendar 24/7",
       handoffKeywords: "oferta, contado, contrato, apartado, hablar con broker",
+      handoffRules: [
+        "Derivar de inmediato a un asesor senior cuando el prospecto quiera presentar carta oferta o apartar una unidad.",
+        "Pre-calificar presupuesto estimado y tipo de financiamiento (crédito o contado) antes de confirmar visita.",
+      ],
       welcomeMessage: "¡Hola! Soy Elena, asesora digital de Inmobiliaria Horizonte 🏢✨. ¿Buscas comprar, rentar o invertir en preventa?",
-      systemPrompt: `Eres Elena, asesora inmobiliaria IA de Inmobiliaria Horizonte.
-OBJETIVOS PRINCIPALES:
-1. Pre-calificar leads de anuncios (Meta Ads / Portales) preguntando: zona de interés, presupuesto estimado, forma de pago (crédito/contado) y plazo de compra.
-2. Enviar fichas técnicas en PDF y agendar visitas al showroom sincronizadas con el calendario de los brokers vía n8n.
-3. Si el cliente desea presentar una oferta de compra o apartar una unidad, derivar inmediatamente a Control Humano (Broker Senior).`,
+      services: [
+        { id: "srv-i1", name: "Torre Mirador (Deptos 2 y 3 Rec)", priceLabel: "Desde $340,000 USD", durationLabel: "Visita 60 min" },
+        { id: "srv-i2", name: "Edificio Central (Oficinas y Suites)", priceLabel: "Desde $195,000 USD", durationLabel: "Visita 45 min" },
+        { id: "srv-i3", name: "Residencial Bosque & Casas", priceLabel: "Desde $275,000 USD", durationLabel: "Visita 60 min" },
+      ],
+      faqs: [
+        {
+          id: "faq-i1",
+          question: "¿Aceptan créditos hipotecarios bancarios?",
+          answer: "Sí, trabajamos con todos los bancos y además ofrecemos esquemas directos de financiamiento en preventa con 20% de enganche.",
+        },
+        {
+          id: "faq-i2",
+          question: "¿Pueden enviarme las fichas técnicas y planos?",
+          answer: "Por supuesto, te enviamos el brochure PDF con planos, amenidades y tabla de plusvalía por WhatsApp al instante.",
+        },
+      ],
+      systemPrompt: "Asesora inmobiliaria digital para Inmobiliaria Horizonte.",
     },
     teamMembers: [
       {
@@ -1568,7 +1639,7 @@ OBJETIVOS PRINCIPALES:
       },
     ],
     agentConfig: {
-      assistantName: "Clara (Asistente Legal IA)",
+      assistantName: "Clara · Asistente Legal IA",
       voiceProfile: "Clara - Español Ejecutivo Formal",
       tone: "Ejecutivo y Formal",
       businessDays: ["Lun", "Mar", "Mié", "Jue", "Vie"],
@@ -1576,13 +1647,31 @@ OBJETIVOS PRINCIPALES:
       closeHour: "19:00",
       afterHoursBehavior: "Responder y agendar 24/7",
       handoffKeywords: "detención, citatorio urgente, ministerio público, orden, urgencia penal",
+      handoffRules: [
+        "Derivar de inmediato al abogado penalista de guardia si reportan detención o citatorio ministerial urgente.",
+        "Clasificar siempre la materia del caso (Laboral, Familiar, Penal, Civil o Mercantil) antes de asignar cita.",
+        "No emitir dictámenes legales definitivos por chat; orientar y confirmar consulta con el abogado titular.",
+      ],
       welcomeMessage: "Bienvenido a Salazar & Asociados Legal ⚖️. Soy Clara, asistente virtual. ¿Sobre qué área legal deseas asesoría (Laboral, Familiar, Penal, Civil o Contratos)?",
-      systemPrompt: `Eres Clara, asistente de recepción legal de Salazar & Asociados.
-OBJETIVOS PRINCIPALES:
-1. Clasificar cada consulta en una de nuestras 5 áreas: Laboral (Lic. Ricardo Salazar), Familiar (Lic. Sofía Mendoza), Penal (Lic. Andrés Morales), Civil (Lic. Camila Vega) o Mercantil/Contratos (Lic. Fernando Ríos).
-2. Explicar el formato de consulta inicial pagada ($95 USD presencial o videollamada) y agendar el horario directamente con el abogado especialista disponible.
-3. Si el cliente reporta una detención o citatorio penal inmediato, pausar automatización y derivar a Control Humano con prioridad urgente.
-4. No emitir dictámenes jurídicos definitivos por chat; orientar y confirmar la cita con el abogado titular.`,
+      services: [
+        { id: "srv-a1", name: "Consulta Inicial Especializada (Presencial / Video)", priceLabel: "$95 USD", durationLabel: "45 min" },
+        { id: "srv-a2", name: "Revisión de Contrato Comercial o Arrendamiento", priceLabel: "$120 USD", durationLabel: "Entrega 24h" },
+        { id: "srv-a3", name: "Asesoría y Cálculo de Liquidación Laboral", priceLabel: "$95 USD", durationLabel: "45 min" },
+        { id: "srv-a4", name: "Atención Penal de Guardia 24/7", priceLabel: "$250 USD", durationLabel: "Prioritario" },
+      ],
+      faqs: [
+        {
+          id: "faq-a1",
+          question: "¿La primera consulta puede ser por videollamada?",
+          answer: "Sí, todas nuestras especialidades ofrecen consulta presencial en despacho o por videollamada privada con absoluta confidencialidad.",
+        },
+        {
+          id: "faq-a2",
+          question: "¿Qué documentos debo llevar a mi consulta?",
+          answer: "Al confirmar tu cita te enviamos una lista personalizada según tu caso (contratos, recibos de nómina, notificaciones o escrituras).",
+        },
+      ],
+      systemPrompt: "Asistente de recepción legal para Salazar & Asociados.",
     },
     teamMembers: [
       {

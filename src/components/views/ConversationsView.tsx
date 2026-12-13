@@ -133,11 +133,11 @@ export default function ConversationsView() {
               Inbox Omnicanal Interactivo
             </h2>
             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-[#0D9488] border border-teal-200">
-              {currentDataset.businessName} • Chatbot en Vivo
+              {currentDataset.businessName} • {currentDataset.agentConfig.assistantName}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Con <strong>IA Activa (Simulador Bot)</strong> escribe como cliente y recibe respuesta automática en 1s. Con <strong>Control Humano</strong> responde como operador.
+            Con <strong>IA Activa (Simulador Bot)</strong> escribe como cliente y recibe respuesta automática de <strong>{currentDataset.agentConfig.assistantName}</strong> en 1s. Con <strong>Control Humano</strong> responde como operador.
           </p>
         </div>
 
@@ -403,7 +403,7 @@ export default function ConversationsView() {
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder={
                     activeConv.aiEnabled
-                      ? `Escribe como ${activeConv.contactName} para probar la respuesta automática de la IA...`
+                      ? `Escribe como ${activeConv.contactName} para probar la respuesta automática de ${currentDataset.agentConfig.assistantName}...`
                       : `Responder manualmente como operador a ${activeConv.contactName}...`
                   }
                   className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#0D9488] focus:bg-white focus:outline-hidden"

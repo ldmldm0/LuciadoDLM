@@ -16,6 +16,7 @@ import ClinicRoomsView from "@/components/views/ClinicRoomsView";
 import LawyersView from "@/components/views/LawyersView";
 import RealEstateView from "@/components/views/RealEstateView";
 import BarbersView from "@/components/views/BarbersView";
+import ScheduleView from "@/components/views/ScheduleView";
 import ConversationsView from "@/components/views/ConversationsView";
 import CallsView from "@/components/views/CallsView";
 import AgentView from "@/components/views/AgentView";
@@ -27,6 +28,7 @@ import SuperadminView from "@/components/views/SuperadminView";
 const VALID_TABS: NavTab[] = [
   "inicio",
   ...OPERATIONAL_BOARD_TABS,
+  "horarios",
   "conversaciones",
   "llamadas",
   "agente",
@@ -139,6 +141,7 @@ function DashboardContent() {
       {activeTab === "barberos_turnos" && activeIndustry === "barberia" && (
         <BarbersView />
       )}
+      {activeTab === "horarios" && <ScheduleView />}
       {activeTab === "conversaciones" && <ConversationsView />}
       {activeTab === "llamadas" && <CallsView />}
       {activeTab === "agente" && <AgentView />}

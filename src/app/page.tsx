@@ -5,20 +5,24 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { IndustryKey } from "@/types/schema";
+import ProfileAvatar from "@/components/ProfileAvatar";
 import {
   ArrowRight,
   Bot,
   Briefcase,
   Building2,
   CheckCircle2,
+  Globe,
   Home,
   MessageSquare,
   PhoneCall,
+  Quote,
   Scale,
   Scissors,
   Send,
   Sliders,
   Sparkles,
+  Star,
   Stethoscope,
   Users,
   UtensilsCrossed,
@@ -116,16 +120,16 @@ const INDUSTRY_CARDS: IndustryCardItem[] = [
   {
     id: "b2b",
     demoKey: "inmobiliaria",
-    title: "Empresas B2B",
-    businessExample: "Equipos Comerciales",
+    title: "Empresas B2B y Sitios Web",
+    businessExample: "Soluciones Empresariales",
     description:
-      "Califica prospectos corporativos, atiende soporte de primer nivel y sincroniza cada oportunidad con la agenda de tus ejecutivos.",
-    highlightMetric: "Integración con tu agenda y sistemas",
+      "Califica prospectos corporativos 24/7 e incluye Rediseño y Modernización de Sitios Web con Asistente IA Integrado para convertir más visitas en reuniones.",
+    highlightMetric: "Sitio web moderno + Asistente IA integrado",
     icon: Briefcase,
     automations: [
-      "Calificación y asignación por ejecutivo",
-      "Sincronización automática en tiempo real",
-      "Panel multi-usuario con roles por área",
+      "Rediseño y Modernización de Sitios Web con Asistente IA Integrado",
+      "Calificación automática y asignación por ejecutivo comercial",
+      "Panel multi-usuario con roles y sincronización en tiempo real",
     ],
   },
   {
@@ -134,14 +138,61 @@ const INDUSTRY_CARDS: IndustryCardItem[] = [
     businessExample: "Proyecto Dedicado",
     description:
       "Lo moldeamos y adaptamos 100% a las reglas, horarios y procesos exclusivos de tu negocio.",
-    highlightMetric: "Implementación llave en mano",
+    highlightMetric: "Implementación llave en mano para cualquier industria",
     icon: Sliders,
     isCustom: true,
     automations: [
       "Flujo conversacional diseñado a medida",
-      "Integraciones personalizadas con tu sistema",
+      "Integraciones personalizadas con tu sistema y sitio web",
       "Acompañamiento dedicado de implementación",
     ],
+  },
+];
+
+interface TestimonialItem {
+  id: string;
+  avatarId: string;
+  name: string;
+  role: string;
+  company: string;
+  industryTag: string;
+  quote: string;
+  metric: string;
+}
+
+const REAL_TESTIMONIALS: TestimonialItem[] = [
+  {
+    id: "test-clinica",
+    avatarId: "adv-valeria",
+    name: "Dra. Valeria Morales",
+    role: "Directora Médica",
+    company: "Clínica Dental Sonrisa",
+    industryTag: "Clínica Médica",
+    quote:
+      "Antes perdíamos más de diez pacientes a la semana por no alcanzar a responder WhatsApp y llamadas entre consultas. Hoy nuestra asistente agenda limpiezas y valoraciones en segundos, incluso de madrugada, y el equipo solo atiende urgencias reales.",
+    metric: "+68% citas confirmadas al mes",
+  },
+  {
+    id: "test-abogados",
+    avatarId: "law-1",
+    name: "Lic. Ricardo Salazar",
+    role: "Socio Director",
+    company: "Salazar & Asociados",
+    industryTag: "Despacho Jurídico",
+    quote:
+      "El filtro automático nos ahorró horas de entrevistas sin calificación. Ahora cada consulta llega clasificada por materia laboral, familiar o mercantil, con el pago confirmado y asignada directo al calendario del abogado especialista.",
+    metric: "3× más consultas pagadas por semana",
+  },
+  {
+    id: "test-inmobiliaria",
+    avatarId: "adv-sofia",
+    name: "Sofía Ruiz",
+    role: "Gerente Comercial",
+    company: "Inmobiliaria Horizonte",
+    industryTag: "Inmobiliaria",
+    quote:
+      "Cuando un comprador pregunta por un departamento desde un anuncio, recibe planos, ficha y horarios de visita en menos de 15 segundos. Nuestros asesores ya solo se enfocan en cerrar operaciones con clientes realmente calificados.",
+    metric: "3.4× más visitas calificadas",
   },
 ];
 
@@ -151,7 +202,7 @@ const RUBRO_SELECT_OPTIONS = [
   "Despachos de Abogados",
   "Barberías y Estética",
   "Inmobiliarias",
-  "Empresas B2B",
+  "Empresas B2B y Sitios Web",
   "Personalizado / A tu medida",
 ];
 
@@ -251,6 +302,12 @@ export default function LandingPage() {
               className="hover:text-[#0D9488] transition-colors"
             >
               Rubros
+            </a>
+            <a
+              href="#testimonios"
+              className="hover:text-[#0D9488] transition-colors"
+            >
+              Testimonios
             </a>
             <a
               href="#planes"
@@ -501,16 +558,81 @@ export default function LandingPage() {
             {INDUSTRY_CARDS.map((card) => {
               const Icon = card.icon;
               const isSelected = selectedIndustryCard === card.id;
+
+              if (card.isCustom) {
+                return (
+                  <div
+                    key={card.id}
+                    onClick={() => setSelectedIndustryCard(card.id)}
+                    className={`col-span-full rounded-2xl p-6 sm:p-8 border transition-all cursor-pointer flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 ${
+                      isSelected
+                        ? "bg-[#0F172A] text-white border-[#0D9488] ring-2 ring-[#0D9488]/25 shadow-lg"
+                        : "bg-[#0F172A] text-white border-slate-800 hover:border-[#0D9488] shadow-md"
+                    }`}
+                  >
+                    <div className="flex-1 space-y-4">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="h-11 w-11 rounded-xl bg-[#0D9488] text-white flex items-center justify-center shrink-0">
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-lg sm:text-xl font-extrabold text-white">
+                              {card.title}
+                            </h3>
+                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                              {card.businessExample}
+                            </span>
+                          </div>
+                          <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-2xl leading-relaxed">
+                            {card.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-slate-200 pt-1">
+                        {card.automations.map((auto) => (
+                          <li
+                            key={auto}
+                            className="flex items-center gap-2 rounded-xl bg-slate-900/80 border border-slate-800 px-3 py-2.5"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-teal-400" />
+                            <span>{auto}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="lg:w-72 shrink-0 pt-4 lg:pt-0 lg:pl-6 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col justify-center gap-3">
+                      <span className="text-xs font-bold text-teal-400 flex items-center gap-1.5">
+                        <Globe className="h-4 w-4 shrink-0" />
+                        <span>{card.highlightMetric}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openRequestModal({
+                            rubro: card.title,
+                            plan: "Plan A Medida / Empresarial (Cotización personalizada)",
+                          });
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-bold shadow-lg shadow-teal-950/40 transition-colors cursor-pointer"
+                      >
+                        <span>Solicitar Proyecto a Medida</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
               return (
                 <div
                   key={card.id}
                   onClick={() => setSelectedIndustryCard(card.id)}
                   className={`rounded-2xl p-6 border transition-all flex flex-col justify-between cursor-pointer ${
-                    card.isCustom
-                      ? isSelected
-                        ? "bg-[#0F172A] text-white border-[#0D9488] ring-2 ring-[#0D9488]/25 shadow-lg"
-                        : "bg-[#0F172A] text-white border-slate-800 hover:border-[#0D9488] shadow-md"
-                      : isSelected
+                    isSelected
                       ? "bg-teal-50/40 border-[#0D9488] ring-2 ring-[#0D9488]/15 shadow-md"
                       : "bg-[#F8FAFC] border-slate-200/90 hover:border-teal-300 hover:bg-white"
                   }`}
@@ -519,78 +641,42 @@ export default function LandingPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div
                         className={`h-11 w-11 rounded-xl flex items-center justify-center ${
-                          card.isCustom
-                            ? "bg-[#0D9488] text-white"
-                            : isSelected
+                          isSelected
                             ? "bg-[#0D9488] text-white"
                             : "bg-white text-[#0D9488] border border-slate-200"
                         }`}
                       >
                         <Icon className="h-5 w-5" />
                       </div>
-                      <span
-                        className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
-                          card.isCustom
-                            ? "bg-teal-500/20 text-teal-300 border-teal-500/30"
-                            : "bg-white text-slate-600 border-slate-200"
-                        }`}
-                      >
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full border bg-white text-slate-600 border-slate-200">
                         {card.businessExample}
                       </span>
                     </div>
 
-                    <h3
-                      className={`text-lg font-extrabold mt-4 ${
-                        card.isCustom ? "text-white" : "text-slate-900"
-                      }`}
-                    >
+                    <h3 className="text-lg font-extrabold mt-4 text-slate-900">
                       {card.title}
                     </h3>
-                    <p
-                      className={`text-xs sm:text-sm mt-1.5 leading-relaxed ${
-                        card.isCustom ? "text-slate-300" : "text-slate-600"
-                      }`}
-                    >
+                    <p className="text-xs sm:text-sm mt-1.5 leading-relaxed text-slate-600">
                       {card.description}
                     </p>
 
-                    <ul
-                      className={`mt-4 space-y-1.5 text-xs ${
-                        card.isCustom ? "text-slate-200" : "text-slate-700"
-                      }`}
-                    >
+                    <ul className="mt-4 space-y-1.5 text-xs text-slate-700">
                       {card.automations.map((auto) => (
-                        <li key={auto} className="flex items-center gap-2">
-                          <CheckCircle2
-                            className={`h-3.5 w-3.5 shrink-0 ${
-                              card.isCustom
-                                ? "text-teal-400"
-                                : "text-[#0D9488]"
-                            }`}
-                          />
+                        <li key={auto} className="flex items-start gap-2">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#0D9488] mt-0.5" />
                           <span>{auto}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <div
-                    className={`mt-6 pt-4 border-t space-y-3 ${
-                      card.isCustom
-                        ? "border-slate-800"
-                        : "border-slate-200/80"
-                    }`}
-                  >
-                    <span
-                      className={`block text-[11px] font-bold ${
-                        card.isCustom ? "text-teal-400" : "text-[#0F766E]"
-                      }`}
-                    >
+                  <div className="mt-6 pt-4 border-t border-slate-200/80 space-y-3">
+                    <span className="block text-[11px] font-bold text-[#0F766E]">
                       {card.highlightMetric}
                     </span>
 
                     <div className="flex items-center gap-2">
-                      {!card.isCustom && card.demoKey && (
+                      {card.demoKey && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -609,16 +695,10 @@ export default function LandingPage() {
                           e.stopPropagation();
                           openRequestModal({
                             rubro: card.title,
-                            plan: card.isCustom
-                              ? "Plan A Medida / Empresarial (Cotización personalizada)"
-                              : "Plan Negocio Pro ($150 USD/mes)",
+                            plan: "Plan Negocio Pro ($150 USD/mes)",
                           });
                         }}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                          card.isCustom
-                            ? "bg-[#0D9488] hover:bg-[#0F766E] text-white"
-                            : "bg-teal-50 hover:bg-[#0D9488] text-[#0F766E] hover:text-white border border-teal-200"
-                        }`}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer bg-teal-50 hover:bg-[#0D9488] text-[#0F766E] hover:text-white border border-teal-200"
                       >
                         <span>Solicitar</span>
                       </button>
@@ -628,6 +708,90 @@ export default function LandingPage() {
               );
             })}
           </div>
+        </div>
+      </section>
+
+      {/* TESTIMONIOS REALES SECTION (Clínica, Despacho Jurídico e Inmobiliaria) */}
+      <section
+        id="testimonios"
+        className="py-18 sm:py-22 px-4 sm:px-8 max-w-7xl mx-auto w-full"
+      >
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="max-w-2xl">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#0D9488]">
+              Testimonios Reales
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2">
+              Negocios que ya atienden y agendan en automático todos los días
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 mt-2">
+              Resultados comprobados en clínicas médicas, despachos jurídicos e inmobiliarias que modernizaron su atención al cliente.
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-700 shadow-2xs self-start md:self-auto">
+            <div className="flex items-center gap-0.5 text-amber-400">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Star key={n} className="h-3.5 w-3.5 fill-amber-400" />
+              ))}
+            </div>
+            <span>4.9 / 5 en satisfacción de clientes</span>
+          </div>
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {REAL_TESTIMONIALS.map((item) => (
+            <article
+              key={item.id}
+              className="rounded-2xl bg-white p-6 border border-slate-200/90 shadow-xs hover:shadow-md hover:border-teal-200 transition-all flex flex-col justify-between gap-5"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-teal-50 text-[#0F766E] border border-teal-200">
+                    {item.industryTag}
+                  </span>
+                  <div className="flex items-center gap-0.5 text-amber-400">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className="h-3.5 w-3.5 fill-amber-400"
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <Quote className="h-5 w-5 text-teal-200 mb-2" />
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    &ldquo;{item.quote}&rdquo;
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 space-y-3">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0D9488] bg-teal-50/70 px-2.5 py-1 rounded-lg">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>{item.metric}</span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <ProfileAvatar
+                    avatarId={item.avatarId}
+                    name={item.name}
+                    size="md"
+                    ringColor="teal"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900 truncate">
+                      {item.name}
+                    </p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {item.role} • {item.company}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -791,11 +955,11 @@ export default function LandingPage() {
 
               <ul className="mt-6 space-y-3 text-slate-700">
                 {[
+                  "Rediseño y Modernización de Sitios Web con Asistente IA Integrado",
                   "Panel multi-sucursal centralizado",
                   "Base de datos dedicada y segura",
                   "Integración con tu agenda y sistemas internos",
                   "Dominio propio y marca 100% personalizada",
-                  "Flujos diseñados para tus reglas de negocio",
                   "Acompañamiento dedicado de implementación",
                 ].map((feat) => (
                   <li

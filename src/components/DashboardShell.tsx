@@ -11,8 +11,7 @@ import {
   Bell,
   Bot,
   Building2,
-  Check,
-  Edit3,
+  CalendarDays,
   Home,
   Layers,
   LogOut,
@@ -33,6 +32,7 @@ import {
 } from "lucide-react";
 import StripeRechargeModal from "./StripeRechargeModal";
 import CallDetailDrawer from "./CallDetailDrawer";
+import OnboardingWizard from "./OnboardingWizard";
 
 export type OperationalBoardTab =
   | "reservas_clinica"
@@ -44,6 +44,7 @@ export type OperationalBoardTab =
 export type NavTab =
   | "inicio"
   | OperationalBoardTab
+  | "horarios"
   | "conversaciones"
   | "llamadas"
   | "agente"
@@ -53,7 +54,6 @@ export type NavTab =
   | "superadmin";
 
 // Modular registry mapping each IndustryKey to its operational board tab
-// Ready for future dynamic industry definitions created by Superadmin
 export const INDUSTRY_BOARD_META: Record<
   IndustryKey,
   {
@@ -115,13 +115,13 @@ export default function DashboardShell({
     activeIndustry,
     setActiveIndustry,
     currentDataset,
+    agentConfig,
     restaurantTables,
     clinicRooms,
     lawyers,
     realEstateProperties,
     barbers,
     brandName,
-    setBrandName,
     assistantActive,
     setAssistantActive,
     prepaidBalanceUsd,
@@ -132,14 +132,11 @@ export default function DashboardShell({
   } = useApp();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [isEditingBrand, setIsEditingBrand] = useState(false);
-  const [tempBrandName, setTempBrandName] = useState(brandName);
 
   const humanAlertCount = conversations.filter((c) => !c.aiEnabled).length;
-  const isLowBalance = prepaidBalanceUsd < 5.0;
+  const isLowBalance = prepaidBalanceUsd <= 10.0;
   const isSuperadmin = session?.role === "superadmin";
 
-  // Dynamic live badge count for each industry's operational board
   const boardBadgeByIndustry: Record<IndustryKey, string> = {
     clinica: `${clinicRooms.filter((r) => r.status === "Disponible").length}/${clinicRooms.length}`,
     restaurante: `${restaurantTables.filter((t) => t.status === "Disponible").length}/${restaurantTables.length}`,
@@ -165,6 +162,7 @@ export default function DashboardShell({
       badge: boardBadgeByIndustry[activeIndustry],
       badgeTone: "teal",
     },
+    { id: "horarios", label: "Horarios", icon: CalendarDays },
     {
       id: "conversaciones",
       label: "Conversaciones",
@@ -179,14 +177,6 @@ export default function DashboardShell({
     { id: "configuracion", label: "Configuración", icon: Settings },
   ];
 
-  const handleSaveBrand = () => {
-    if (tempBrandName.trim()) {
-      setBrandName(tempBrandName.trim());
-      showToast(`Marca blanca actualizada a "${tempBrandName.trim()}"`);
-    }
-    setIsEditingBrand(false);
-  };
-
   const handleLogout = () => {
     logout();
     router.replace("/login");
@@ -194,10 +184,7 @@ export default function DashboardShell({
 
   const handleIndustrySwitch = (nextInd: IndustryKey) => {
     setActiveIndustry(nextInd);
-    // If user is currently viewing an operational board, seamlessly switch to the new industry's board
-    if (
-      OPERATIONAL_BOARD_TABS.includes(activeTab as OperationalBoardTab)
-    ) {
+    if (OPERATIONAL_BOARD_TABS.includes(activeTab as OperationalBoardTab)) {
       onSelectTab(INDUSTRY_BOARD_META[nextInd].tabId);
     }
   };
@@ -212,63 +199,32 @@ export default function DashboardShell({
         />
       )}
 
-      {/* Fixed Left Sidebar (#0F172A) */}
+      {/* Fixed Left Sidebar (#0F172A) — Permanent Platform Brand ("NexaAI Cloud") + Corporate Logo Slot */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 w-68 bg-[#0F172A] text-slate-200 flex flex-col justify-between border-r border-slate-800 transition-transform duration-200 lg:translate-x-0 lg:static lg:shrink-0 ${
           mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex flex-col flex-1 min-h-0">
-          {/* White-Label Editable Brand Logo Header */}
+          {/* Dual White-Label: Permanent Platform Brand in Sidebar */}
           <div className="px-5 py-5 border-b border-slate-800/80 flex items-center justify-between">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="h-10 w-10 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center shrink-0 shadow-inner">
+              {/* Corporate Logo Slot */}
+              <div
+                className="h-10 w-10 rounded-xl bg-teal-500/15 border border-teal-500/35 flex items-center justify-center shrink-0 shadow-inner"
+                title="Espacio preparado para logo corporativo"
+              >
                 <Sparkles className="h-5 w-5 text-teal-400" />
               </div>
 
-              {isEditingBrand ? (
-                <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                  <input
-                    type="text"
-                    value={tempBrandName}
-                    onChange={(e) => setTempBrandName(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && handleSaveBrand()}
-                    autoFocus
-                    className="w-full bg-slate-800 text-white text-sm font-bold px-2 py-1 rounded-md border border-teal-500 focus:outline-hidden"
-                    aria-label="Editar nombre de marca blanca"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveBrand}
-                    className="p-1 rounded-md bg-[#0D9488] text-white hover:bg-[#0F766E] cursor-pointer"
-                    title="Guardar marca"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <div className="min-w-0 flex-1 group">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-base tracking-tight text-white truncate">
-                      {brandName}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTempBrandName(brandName);
-                        setIsEditingBrand(true);
-                      }}
-                      className="opacity-70 group-hover:opacity-100 text-slate-400 hover:text-teal-400 transition-opacity p-0.5 cursor-pointer"
-                      title="Personalizar nombre Marca Blanca"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <span className="text-[11px] text-teal-400/90 font-medium block truncate">
-                    SaaS Omnicanal • Marca Blanca
-                  </span>
-                </div>
-              )}
+              <div className="min-w-0 flex-1">
+                <span className="font-extrabold text-base tracking-tight text-white block truncate">
+                  {brandName}
+                </span>
+                <span className="text-[11px] text-teal-400/90 font-medium block truncate">
+                  Plataforma Inteligente
+                </span>
+              </div>
             </div>
 
             <button
@@ -281,7 +237,7 @@ export default function DashboardShell({
             </button>
           </div>
 
-          {/* Active Business Indicator inside Sidebar */}
+          {/* Active Client Business Card in Sidebar */}
           <div className="px-4 pt-3.5 pb-1">
             <div className="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-teal-400 block">
@@ -289,6 +245,10 @@ export default function DashboardShell({
               </span>
               <p className="text-xs font-extrabold text-white truncate mt-0.5">
                 {currentDataset.businessName}
+              </p>
+              <p className="text-[11px] text-slate-400 truncate mt-0.5 flex items-center gap-1">
+                <Bot className="h-3 w-3 text-teal-400 shrink-0" />
+                <span className="truncate">{agentConfig.assistantName}</span>
               </p>
             </div>
           </div>
@@ -421,10 +381,10 @@ export default function DashboardShell({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
+        {/* Top Header — Dual Identity: Prominent Client Commercial Name + Custom AI Assistant Name */}
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-7 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Left: Mobile Menu + Business Name + AI Toggle */}
+            {/* Left: Mobile Menu + Client Commercial Business Name + Editable AI Assistant Badge */}
             <div className="flex items-center gap-3 flex-wrap">
               <button
                 type="button"
@@ -449,8 +409,8 @@ export default function DashboardShell({
                       setAssistantActive(next);
                       showToast(
                         next
-                          ? "Asistente IA Activado: Respondiendo WhatsApp y llamadas."
-                          : "Asistente IA Pausado: Las conversaciones entrantes pasan directo a tu equipo."
+                          ? `${agentConfig.assistantName} activado: respondiendo WhatsApp y llamadas.`
+                          : `${agentConfig.assistantName} pausado: las conversaciones pasan directo a tu equipo.`
                       );
                     }}
                     className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer select-none ${
@@ -466,9 +426,12 @@ export default function DashboardShell({
                           : "bg-amber-500"
                       }`}
                     />
-                    <span>{assistantActive ? "IA Activa" : "IA Pausada"}</span>
+                    <span className="max-w-[190px] truncate">
+                      {agentConfig.assistantName} ·{" "}
+                      {assistantActive ? "Activo" : "Pausado"}
+                    </span>
                     <span
-                      className={`w-7 h-4 flex items-center rounded-full p-0.5 transition-colors ${
+                      className={`w-7 h-4 flex items-center rounded-full p-0.5 transition-colors shrink-0 ${
                         assistantActive ? "bg-[#0D9488]" : "bg-slate-300"
                       }`}
                     >
@@ -486,7 +449,7 @@ export default function DashboardShell({
               </div>
             </div>
 
-            {/* Right: Live Industry Switcher ("Modo Demo Rubro") + Balance + Recharge */}
+            {/* Right: Live Industry Switcher ("Modo Demo Rubro") + Balance ($10 alert) + Recharge */}
             <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
               <div className="flex items-center gap-2 bg-slate-100 border border-slate-200/90 rounded-xl px-2.5 py-1.5">
                 <Layers className="h-3.5 w-3.5 text-[#0D9488] shrink-0" />
@@ -514,10 +477,15 @@ export default function DashboardShell({
               </div>
 
               {isLowBalance && (
-                <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold animate-pulse">
+                <button
+                  type="button"
+                  onClick={() => onSelectTab("billetera")}
+                  className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold animate-pulse cursor-pointer"
+                  title="Saldo igual o menor a $10 USD"
+                >
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span>Saldo bajo (${prepaidBalanceUsd.toFixed(2)})</span>
-                </div>
+                </button>
               )}
 
               <div className="hidden sm:flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
@@ -577,9 +545,10 @@ export default function DashboardShell({
         </main>
       </div>
 
-      {/* Global Interactive Modals & Drawers */}
+      {/* Global Interactive Modals, Drawers & Apple-Style Onboarding */}
       <StripeRechargeModal />
       <CallDetailDrawer />
+      <OnboardingWizard />
     </div>
   );
 }

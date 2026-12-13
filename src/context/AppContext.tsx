@@ -9,6 +9,7 @@ import {
   BarberAppointment,
   BarberProfile,
   BusinessProfileConfig,
+  BusinessScheduleState,
   ClinicAppointment,
   ClinicRoom,
   DailyUsagePoint,
@@ -26,6 +27,7 @@ import {
   TableReservation,
   TeamMember,
   TeamMemberRole,
+  WeeklyScheduleDay,
 } from "@/types/schema";
 import {
   INDUSTRY_DATASETS,
@@ -42,6 +44,7 @@ import {
   INITIAL_LAWYERS,
   INITIAL_REAL_ESTATE_PROPERTIES,
 } from "@/data/industryBoardsData";
+import { INITIAL_SCHEDULES_BY_INDUSTRY } from "@/data/scheduleData";
 import {
   DEMO_SESSION_PROFILES,
   clearStoredDemoSession,
@@ -153,10 +156,33 @@ interface AppContextType {
   openCallDrawer: (call: AICallRecord) => void;
   closeCallDrawer: () => void;
 
-  // AI Agent Prompt, Schedule & Tone Config
+  // AI Agent Structured Config & Custom Assistant Name
   agentConfig: AgentConfig;
   saveAgentConfig: (config: AgentConfig) => void;
+  updateAssistantName: (name: string) => void;
   resetAgentConfigToDefault: () => void;
+
+  // Weekly Schedule & Monthly Visual Availability Calendar (Green / Red)
+  businessSchedule: BusinessScheduleState;
+  updateWeeklySchedule: (weekly: WeeklyScheduleDay[]) => void;
+  toggleCalendarDate: (isoDate: string) => void;
+
+  // Apple-Style Welcome & 3-Step Onboarding Wizard
+  showOnboarding: boolean;
+  openOnboarding: () => void;
+  dismissOnboarding: () => void;
+  completeOnboarding: (payload: {
+    businessName: string;
+    assistantName: string;
+    specialty: string;
+    address: string;
+    whatsappPhone: string;
+    notificationEmail: string;
+    openHour: string;
+    closeHour: string;
+    businessDays: string[];
+    tone: AgentConfig["tone"];
+  }) => void;
 
   // Team & Multi-User Management (Owner + Sub-users @ $10/mo)
   teamMembers: TeamMember[];
@@ -238,6 +264,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     structuredClone(INITIAL_BARBERS)
   );
 
+  // 6. Weekly Schedule & Monthly Visual Availability Calendar State
+  const [schedulesByIndustry, setSchedulesByIndustry] = useState<
+    Record<IndustryKey, BusinessScheduleState>
+  >(() => structuredClone(INITIAL_SCHEDULES_BY_INDUSTRY));
+
+  // Apple-style Welcome & 3-Step Onboarding Wizard state
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
+
   // Typing indicator for 1-second fictitious AI chatbot simulator
   const [typingConversationId, setTypingConversationId] = useState<
     string | null
@@ -298,23 +332,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [businessSettingsMap, setBusinessSettingsMap] = useState<
     Record<IndustryKey, BusinessProfileConfig>
   >(() => {
+    const emailByKey: Record<IndustryKey, string> = {
+      clinica: "notificaciones@clinicasonrisa.com",
+      restaurante: "reservas@labrasa.mx",
+      abogados: "contacto@salazarlegal.mx",
+      inmobiliaria: "comercial@horizonte.mx",
+      barberia: "agenda@estilourbano.mx",
+    };
     const buildConfig = (key: IndustryKey): BusinessProfileConfig => {
       const ds = INDUSTRY_DATASETS[key];
       return {
         brandName: "NexaAI Cloud",
-        brandSubtitle: "SaaS Omnicanal IA",
+        brandSubtitle: "Plataforma Marca Blanca",
         businessName: ds.businessName,
         taxId: "B-84920115",
         address: ds.address,
-        timezone: "America/Mexico_City (GMT-6)",
+        notificationEmail: emailByKey[key],
+        timezone: "America/Santiago (GMT-3)",
         specialty: ds.specialty,
         whatsappConnected: true,
         whatsappPhone: ds.whatsappPhone,
         whatsappBusinessId: `WABA-${key.toUpperCase()}-9081`,
         voiceLineStatus: "Desvío activo",
-        voiceVirtualNumber: "+1 (305) 555-0192 (Línea Virtual)",
+        voiceVirtualNumber: "+56 2 2901 4400 (Línea Virtual)",
         voiceForwardFrom: ds.whatsappPhone,
-        lowBalanceThresholdUsd: 5.0,
+        lowBalanceThresholdUsd: 10.0,
         lowBalanceWhatsappAlert: true,
         lowBalanceNotifyPhone: ds.whatsappPhone,
         n8nWebhookUrl: `https://n8n.plataforma-ia.com/webhook/org_${key}_demo`,
@@ -353,8 +395,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const profile = DEMO_SESSION_PROFILES[industry];
     persistSession(profile);
     persistIndustry(industry);
+    setShowOnboarding(true);
     const ds = datasetsByIndustry[industry];
-    showToast(`Bienvenido a la Demo ${ds.label}: ${ds.businessName}`);
+    showToast(`Bienvenido a ${ds.businessName}`);
     return profile;
   };
 
@@ -376,6 +419,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         defaultIndustry: "clinica",
       };
       persistSession(adminSession);
+      setShowOnboarding(false);
       showToast("Acceso administrativo global habilitado.");
       return { session: adminSession, redirectPath: "/dashboard?tab=superadmin" };
     }
@@ -429,12 +473,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     persistSession(customSession);
     persistIndustry("clinica");
+    setShowOnboarding(true);
     showToast(`Sesión iniciada correctamente (${customSession.email}).`);
     return { session: customSession, redirectPath: "/dashboard" };
   };
 
   const logout = () => {
     persistSession(null);
+    setShowOnboarding(false);
     setSelectedCallForDrawer(null);
     setIsRechargeModalOpen(false);
     setTypingConversationId(null);
@@ -967,24 +1013,192 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const openCallDrawer = (call: AICallRecord) => setSelectedCallForDrawer(call);
   const closeCallDrawer = () => setSelectedCallForDrawer(null);
 
-  // Agent Config
+  // Agent Config (Structured form — reflects custom assistant name across header & chat)
+  const syncAssistantNameInDataset = (
+    ds: IndustryDataset,
+    newName: string
+  ): IndustryDataset => ({
+    ...ds,
+    agentConfig: {
+      ...ds.agentConfig,
+      assistantName: newName,
+    },
+    conversations: ds.conversations.map((conv) => ({
+      ...conv,
+      messages: conv.messages.map((m) =>
+        m.sender === "ai" ? { ...m, senderName: newName } : m
+      ),
+    })),
+  });
+
   const saveAgentConfig = (config: AgentConfig) => {
-    updateIndustryDataset(activeIndustry, (ds) => ({
-      ...ds,
-      agentConfig: config,
-    }));
+    const cleanName = config.assistantName.trim() || currentDataset.agentConfig.assistantName;
+    updateIndustryDataset(activeIndustry, (ds) => {
+      const withConfig = {
+        ...ds,
+        agentConfig: { ...config, assistantName: cleanName },
+      };
+      return syncAssistantNameInDataset(withConfig, cleanName);
+    });
     showToast(
-      `Configuración de "${config.assistantName}" guardada y activada en tiempo real.`
+      `Configuración de "${cleanName}" guardada correctamente y activa en tu negocio.`
+    );
+  };
+
+  const updateAssistantName = (name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    updateIndustryDataset(activeIndustry, (ds) =>
+      syncAssistantNameInDataset(ds, clean)
     );
   };
 
   const resetAgentConfigToDefault = () => {
     const def = INDUSTRY_DATASETS[activeIndustry].agentConfig;
+    updateIndustryDataset(activeIndustry, (ds) =>
+      syncAssistantNameInDataset(
+        { ...ds, agentConfig: structuredClone(def) },
+        def.assistantName
+      )
+    );
+    showToast("Configuración restaurada a la plantilla recomendada del rubro.");
+  };
+
+  // Weekly Schedule & Monthly Visual Calendar (Green / Red)
+  const businessSchedule = schedulesByIndustry[activeIndustry];
+
+  const updateWeeklySchedule = (weekly: WeeklyScheduleDay[]) => {
+    setSchedulesByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: {
+        ...prev[activeIndustry],
+        weekly,
+      },
+    }));
+    const activeDayKeys = weekly.filter((d) => d.enabled).map((d) => d.dayKey);
+    const firstActive = weekly.find((d) => d.enabled);
     updateIndustryDataset(activeIndustry, (ds) => ({
       ...ds,
-      agentConfig: structuredClone(def),
+      agentConfig: {
+        ...ds.agentConfig,
+        businessDays: activeDayKeys,
+        openHour: firstActive?.openHour || ds.agentConfig.openHour,
+        closeHour: firstActive?.closeHour || ds.agentConfig.closeHour,
+      },
     }));
-    showToast("Prompt y horarios restaurados a la plantilla óptima del rubro.");
+    showToast("Horario semanal actualizado y sincronizado con tu asistente IA.");
+  };
+
+  const toggleCalendarDate = (isoDate: string) => {
+    setSchedulesByIndustry((prev) => {
+      const curr = prev[activeIndustry];
+      const [year, month, day] = isoDate.split("-").map(Number);
+      const jsDow = new Date(year, month - 1, day).getDay();
+      const weeklyEntry = curr.weekly.find((d) => d.dayOfWeekIndex === jsDow);
+      const baseAvailable = weeklyEntry ? weeklyEntry.enabled : true;
+
+      const existingOverride = curr.dateOverrides[isoDate];
+      const currentlyAvailable = existingOverride
+        ? existingOverride === "available"
+        : baseAvailable;
+
+      const nextStatus: "available" | "blocked" = currentlyAvailable
+        ? "blocked"
+        : "available";
+
+      showToast(
+        nextStatus === "blocked"
+          ? `Día ${isoDate} marcado como Bloqueado / Vacaciones (rojo).`
+          : `Día ${isoDate} habilitado como Disponible (verde).`
+      );
+
+      return {
+        ...prev,
+        [activeIndustry]: {
+          ...curr,
+          dateOverrides: {
+            ...curr.dateOverrides,
+            [isoDate]: nextStatus,
+          },
+        },
+      };
+    });
+  };
+
+  // Apple-Style Welcome & 3-Step Onboarding Actions
+  const openOnboarding = () => setShowOnboarding(true);
+  const dismissOnboarding = () => setShowOnboarding(false);
+
+  const completeOnboarding = (payload: {
+    businessName: string;
+    assistantName: string;
+    specialty: string;
+    address: string;
+    whatsappPhone: string;
+    notificationEmail: string;
+    openHour: string;
+    closeHour: string;
+    businessDays: string[];
+    tone: AgentConfig["tone"];
+  }) => {
+    const cleanBiz = payload.businessName.trim() || currentDataset.businessName;
+    const cleanAssistant =
+      payload.assistantName.trim() || currentDataset.agentConfig.assistantName;
+
+    // 1. Update business profile
+    setBusinessSettingsMap((prev) => ({
+      ...prev,
+      [activeIndustry]: {
+        ...prev[activeIndustry],
+        businessName: cleanBiz,
+        specialty: payload.specialty.trim() || prev[activeIndustry].specialty,
+        address: payload.address.trim() || prev[activeIndustry].address,
+        whatsappPhone:
+          payload.whatsappPhone.trim() || prev[activeIndustry].whatsappPhone,
+        notificationEmail:
+          payload.notificationEmail.trim() ||
+          prev[activeIndustry].notificationEmail,
+      },
+    }));
+
+    // 2. Update dataset business info, agent config & chat bubbles
+    updateIndustryDataset(activeIndustry, (ds) => {
+      const updatedDs: IndustryDataset = {
+        ...ds,
+        businessName: cleanBiz,
+        specialty: payload.specialty.trim() || ds.specialty,
+        address: payload.address.trim() || ds.address,
+        whatsappPhone: payload.whatsappPhone.trim() || ds.whatsappPhone,
+        agentConfig: {
+          ...ds.agentConfig,
+          assistantName: cleanAssistant,
+          openHour: payload.openHour,
+          closeHour: payload.closeHour,
+          businessDays: payload.businessDays,
+          tone: payload.tone,
+        },
+      };
+      return syncAssistantNameInDataset(updatedDs, cleanAssistant);
+    });
+
+    // 3. Sync weekly schedule
+    setSchedulesByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: {
+        ...prev[activeIndustry],
+        weekly: prev[activeIndustry].weekly.map((day) => ({
+          ...day,
+          enabled: payload.businessDays.includes(day.dayKey),
+          openHour: payload.openHour,
+          closeHour: payload.closeHour,
+        })),
+      },
+    }));
+
+    setShowOnboarding(false);
+    showToast(
+      `¡Listo! ${cleanBiz} configurado con tu asistente "${cleanAssistant}".`
+    );
   };
 
   // Team & Multi-user management
@@ -1317,7 +1531,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         closeCallDrawer,
         agentConfig: currentDataset.agentConfig,
         saveAgentConfig,
+        updateAssistantName,
         resetAgentConfigToDefault,
+        businessSchedule,
+        updateWeeklySchedule,
+        toggleCalendarDate,
+        showOnboarding,
+        openOnboarding,
+        dismissOnboarding,
+        completeOnboarding,
         teamMembers: currentDataset.teamMembers,
         addTeamMember,
         toggleTeamMemberStatus,

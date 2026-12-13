@@ -50,7 +50,7 @@ export default function HomeView({ onNavigate }: HomeViewProps) {
   >("Todos");
 
   const kpis = currentDataset.kpis;
-  const isLowBalance = prepaidBalanceUsd < 5.0;
+  const isLowBalance = prepaidBalanceUsd <= 10.0;
   const balancePercentage = Math.min(
     100,
     Math.max(6, Math.round((prepaidBalanceUsd / 30) * 100))
@@ -166,7 +166,7 @@ export default function HomeView({ onNavigate }: HomeViewProps) {
               Simulador Interactivo en Vivo • Rubro: {currentDataset.label}
             </p>
             <p className="text-[11px] text-slate-500">
-              Dispara webhooks simulados de n8n / Vapi o prueba la alerta visual de saldo bajo (&lt; $5 USD)
+              Simula nuevas interacciones en tiempo real o prueba la alerta visual de saldo bajo (≤ $10 USD)
             </p>
           </div>
         </div>
@@ -193,9 +193,9 @@ export default function HomeView({ onNavigate }: HomeViewProps) {
                 setPrepaidBalanceUsd(18.4);
                 showToast("Saldo restaurado a $18.40 USD.");
               } else {
-                setPrepaidBalanceUsd(3.8);
+                setPrepaidBalanceUsd(8.5);
                 showToast(
-                  "⚠️ Alerta activada: El saldo bajó a $3.80 USD (< $5.00 USD)."
+                  "⚠️ Alerta automática enviada por correo: tu saldo bajó a $8.50 USD (≤ $10.00 USD)."
                 );
               }
             }}
@@ -207,7 +207,7 @@ export default function HomeView({ onNavigate }: HomeViewProps) {
           >
             {isLowBalance
               ? "Restaurar Saldo ($18.40)"
-              : "Probar Alerta Saldo Bajo ($3.80)"}
+              : "Probar Alerta Saldo Bajo ($8.50)"}
           </button>
         </div>
       </div>
@@ -262,7 +262,7 @@ export default function HomeView({ onNavigate }: HomeViewProps) {
               {isLowBalance ? (
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-rose-600">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                  <span>¡Alerta! Saldo menor a $5.00 USD</span>
+                  <span>Alerta enviada por correo (≤ $10.00 USD)</span>
                 </div>
               ) : (
                 <p className="text-xs text-slate-500">

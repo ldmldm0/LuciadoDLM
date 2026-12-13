@@ -95,6 +95,19 @@ export interface AICallRecord {
   transcript: TranscriptTurn[];
 }
 
+export interface AgentServiceItem {
+  id: string;
+  name: string;
+  priceLabel: string;
+  durationLabel: string;
+}
+
+export interface AgentFaqItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
 export interface AgentConfig {
   assistantName: string;
   voiceProfile: string;
@@ -112,7 +125,25 @@ export interface AgentConfig {
     | "Tomar recado y avisar al equipo"
     | "Solo responder FAQs";
   handoffKeywords: string;
+  handoffRules: string[];
   welcomeMessage: string;
+  services: AgentServiceItem[];
+  faqs: AgentFaqItem[];
+}
+
+export interface WeeklyScheduleDay {
+  dayKey: "Lun" | "Mar" | "Mié" | "Jue" | "Vie" | "Sáb" | "Dom";
+  dayLabel: string;
+  dayOfWeekIndex: number; // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+  enabled: boolean;
+  openHour: string;
+  closeHour: string;
+}
+
+export interface BusinessScheduleState {
+  weekly: WeeklyScheduleDay[];
+  // Explicit per-date overrides in YYYY-MM-DD -> "available" | "blocked"
+  dateOverrides: Record<string, "available" | "blocked">;
 }
 
 export interface TeamMember {
@@ -155,6 +186,7 @@ export interface BusinessProfileConfig {
   businessName: string;
   taxId: string;
   address: string;
+  notificationEmail: string;
   timezone: string;
   specialty: string;
   whatsappConnected: boolean;
