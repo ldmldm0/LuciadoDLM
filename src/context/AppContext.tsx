@@ -24,6 +24,8 @@ import {
   RechargeRecord,
   RestaurantTable,
   SuperadminClientOrg,
+  SystemAlertCode,
+  SystemStatusAlert,
   TableReservation,
   TeamMember,
   TeamMemberRole,
@@ -213,10 +215,45 @@ interface AppContextType {
     >
   ) => void;
 
+  // White-label System Status Alerts & Error Codes
+  systemAlert: SystemStatusAlert | null;
+  isSystemAlertDismissed: boolean;
+  triggerSystemAlert: (code: SystemAlertCode) => void;
+  dismissSystemAlert: () => void;
+  reopenSystemAlert: () => void;
+  activateManualModeFromAlert: () => void;
+
   // UI Toasts
   toastMessage: string | null;
   showToast: (msg: string) => void;
 }
+
+const SYSTEM_ALERT_CATALOG: Record<
+  Exclude<SystemAlertCode, "OK">,
+  Omit<SystemStatusAlert, "triggeredAt">
+> = {
+  "ERR-010A": {
+    code: "ERR-010A",
+    severity: "critical",
+    title: "Asistente IA pausado temporalmente",
+    message:
+      "El asistente de IA se pausó temporalmente. Activa el modo manual para seguir respondiendo mensajes.",
+  },
+  "ERR-012C": {
+    code: "ERR-012C",
+    severity: "critical",
+    title: "Problema de conexión detectado",
+    message:
+      "Tu sistema presenta un problema de conexión. Contacta a servicio al cliente con el código ERR-012C.",
+  },
+  "ERR-030D": {
+    code: "ERR-030D",
+    severity: "warning",
+    title: "Retraso en sincronización de calendario",
+    message:
+      "La sincronización de tu calendario presenta un retraso. Revisa las próximas citas manualmente.",
+  },
+};
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -271,6 +308,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Apple-style Welcome & 3-Step Onboarding Wizard state
   const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
+
+  // White-label Global System Status Alerts state
+  const [systemAlert, setSystemAlert] = useState<SystemStatusAlert | null>(
+    null
+  );
+  const [isSystemAlertDismissed, setIsSystemAlertDismissed] =
+    useState<boolean>(false);
 
   // Typing indicator for 1-second fictitious AI chatbot simulator
   const [typingConversationId, setTypingConversationId] = useState<
@@ -481,6 +525,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const logout = () => {
     persistSession(null);
     setShowOnboarding(false);
+    setSystemAlert(null);
+    setIsSystemAlertDismissed(false);
     setSelectedCallForDrawer(null);
     setIsRechargeModalOpen(false);
     setTypingConversationId(null);
@@ -1471,6 +1517,62 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  // White-label Global System Status Alerts actions
+  const triggerSystemAlert = (code: SystemAlertCode) => {
+    if (code === "OK") {
+      setSystemAlert(null);
+      setIsSystemAlertDismissed(false);
+      showToast("Estado del sistema restablecido: Todo funciona con normalidad.");
+      return;
+    }
+
+    const template = SYSTEM_ALERT_CATALOG[code];
+    const nowTime = new Date().toLocaleTimeString("es-MX", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    setSystemAlert({
+      ...template,
+      triggeredAt: nowTime,
+    });
+    setIsSystemAlertDismissed(false);
+    showToast(`Alerta de estado activada (${code}).`);
+  };
+
+  const dismissSystemAlert = () => {
+    setIsSystemAlertDismissed(true);
+    showToast(
+      "Alerta ocultada temporalmente. Puedes volver a mostrarla desde Configuración."
+    );
+  };
+
+  const reopenSystemAlert = () => {
+    if (!systemAlert) return;
+    setIsSystemAlertDismissed(false);
+  };
+
+  const activateManualModeFromAlert = () => {
+    setAssistantActive(false);
+    // Switch active industry conversations to human attention so the manual takeover is immediate across the app
+    setDatasetsByIndustry((prev) => {
+      const ds = prev[activeIndustry];
+      return {
+        ...prev,
+        [activeIndustry]: {
+          ...ds,
+          conversations: ds.conversations.map((conv) => ({
+            ...conv,
+            aiEnabled: false,
+          })),
+        },
+      };
+    });
+    showToast(
+      "Modo Manual activado: el asistente IA fue pausado y todos los mensajes quedan en atención humana."
+    );
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -1549,6 +1651,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toggleClientOrgStatus,
         updateClientOrgTechConfig,
         addClientOrg,
+        systemAlert,
+        isSystemAlertDismissed,
+        triggerSystemAlert,
+        dismissSystemAlert,
+        reopenSystemAlert,
+        activateManualModeFromAlert,
         toastMessage,
         showToast,
       }}

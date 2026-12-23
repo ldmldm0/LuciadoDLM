@@ -33,6 +33,7 @@ import {
 import StripeRechargeModal from "./StripeRechargeModal";
 import CallDetailDrawer from "./CallDetailDrawer";
 import OnboardingWizard from "./OnboardingWizard";
+import SystemAlertBanner from "./SystemAlertBanner";
 
 export type OperationalBoardTab =
   | "reservas_clinica"
@@ -526,6 +527,9 @@ export default function DashboardShell({
             </div>
           </div>
         </header>
+
+        {/* Global System Status Alert Banner (Red / Amber) */}
+        <SystemAlertBanner />
 
         {/* Toast Notification Banner */}
         {toastMessage && (

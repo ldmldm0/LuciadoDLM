@@ -397,3 +397,15 @@ export interface SuperadminClientOrg {
   createdAt: string;
   lastWebhookPing: string;
 }
+
+// White-label System Status Alerts & Error Codes (zero internal tech jargon)
+export type SystemAlertCode = "OK" | "ERR-010A" | "ERR-012C" | "ERR-030D";
+
+export interface SystemStatusAlert {
+  code: Exclude<SystemAlertCode, "OK">;
+  severity: "critical" | "warning";
+  title: string;
+  message: string;
+  triggeredAt: string;
+}
+

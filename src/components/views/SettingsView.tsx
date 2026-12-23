@@ -6,14 +6,21 @@ import {
   BellRing,
   Bot,
   Building2,
+  CalendarClock,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Eye,
   Mail,
   MessageCircle,
   PhoneForwarded,
   Save,
   Send,
+  ShieldAlert,
   Smartphone,
   Sparkles,
+  WifiOff,
+  Wrench,
 } from "lucide-react";
 
 export default function SettingsView() {
@@ -24,6 +31,10 @@ export default function SettingsView() {
     updateAssistantName,
     openOnboarding,
     activeIndustry,
+    systemAlert,
+    isSystemAlertDismissed,
+    triggerSystemAlert,
+    reopenSystemAlert,
     showToast,
   } = useApp();
 
@@ -31,6 +42,7 @@ export default function SettingsView() {
   const [assistantNameDraft, setAssistantNameDraft] = useState(
     agentConfig.assistantName
   );
+  const [alertSimOpen, setAlertSimOpen] = useState(false);
 
   useEffect(() => {
     setFormState(businessConfig);
@@ -481,6 +493,202 @@ export default function SettingsView() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Discrete Collapsible Demo Block: Prueba de Alertas del Sistema (Modo Demo) */}
+      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden">
+        <button
+          type="button"
+          id="toggle-alert-simulator-btn"
+          onClick={() => setAlertSimOpen((prev) => !prev)}
+          aria-expanded={alertSimOpen}
+          className="w-full px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-left hover:bg-slate-50/80 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-8 w-8 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 flex items-center justify-center shrink-0">
+              <Wrench className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-slate-800">
+                Prueba de Alertas del Sistema (Modo Demo)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Simula estados de servicio para demostrar cómo reacciona el panel ante incidencias
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                !systemAlert
+                  ? "bg-teal-50 text-[#0D9488] border-teal-200"
+                  : systemAlert.severity === "critical"
+                  ? "bg-rose-50 text-rose-700 border-rose-200 font-mono"
+                  : "bg-amber-50 text-amber-800 border-amber-300 font-mono"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  !systemAlert
+                    ? "bg-[#0D9488]"
+                    : systemAlert.severity === "critical"
+                    ? "bg-rose-600"
+                    : "bg-amber-500"
+                }`}
+              />
+              {!systemAlert
+                ? "Sistema Normal (OK)"
+                : `Alerta: ${systemAlert.code}${
+                    isSystemAlertDismissed ? " (oculta)" : ""
+                  }`}
+            </span>
+
+            {alertSimOpen ? (
+              <ChevronUp className="h-4 w-4 text-slate-400" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-slate-400" />
+            )}
+          </div>
+        </button>
+
+        {alertSimOpen && (
+          <div className="px-5 pb-5 pt-2 border-t border-slate-100 bg-slate-50/50 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-slate-600">
+                Selecciona un escenario para activar o limpiar el banner global en la parte superior del panel:
+              </p>
+              {systemAlert && isSystemAlertDismissed && (
+                <button
+                  type="button"
+                  onClick={reopenSystemAlert}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold cursor-pointer"
+                >
+                  <Eye className="h-3.5 w-3.5 text-[#0D9488]" />
+                  <span>Volver a mostrar banner ({systemAlert.code})</span>
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              {/* 1. Sistema Normal (Todo OK) */}
+              <button
+                type="button"
+                id="sim-alert-ok-btn"
+                onClick={() => triggerSystemAlert("OK")}
+                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                  !systemAlert
+                    ? "bg-teal-50/80 border-[#0D9488] ring-2 ring-[#0D9488]/15"
+                    : "bg-white border-slate-200 hover:border-teal-300"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-7 w-7 rounded-lg bg-teal-100 text-[#0D9488] flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="h-4 w-4" />
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 text-[#0F766E]">
+                    Todo OK
+                  </span>
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-slate-900 block">
+                    Simular Sistema Normal (Todo OK)
+                  </span>
+                  <span className="text-[11px] text-slate-500 block mt-0.5">
+                    Oculta cualquier banner de alerta activo.
+                  </span>
+                </div>
+              </button>
+
+              {/* 2. Caída de IA (ERR-010A) */}
+              <button
+                type="button"
+                id="sim-alert-err-010a-btn"
+                onClick={() => triggerSystemAlert("ERR-010A")}
+                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                  systemAlert?.code === "ERR-010A"
+                    ? "bg-rose-50 border-rose-500 ring-2 ring-rose-500/15"
+                    : "bg-white border-slate-200 hover:border-rose-300"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-7 w-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <ShieldAlert className="h-4 w-4" />
+                  </div>
+                  <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                    ERR-010A
+                  </span>
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-slate-900 block">
+                    Simular Caída de IA (ERR-010A)
+                  </span>
+                  <span className="text-[11px] text-slate-500 block mt-0.5">
+                    Banner rojo: asistente pausado temporalmente.
+                  </span>
+                </div>
+              </button>
+
+              {/* 3. Falla de Conexión (ERR-012C) */}
+              <button
+                type="button"
+                id="sim-alert-err-012c-btn"
+                onClick={() => triggerSystemAlert("ERR-012C")}
+                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                  systemAlert?.code === "ERR-012C"
+                    ? "bg-rose-50 border-rose-500 ring-2 ring-rose-500/15"
+                    : "bg-white border-slate-200 hover:border-rose-300"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-7 w-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <WifiOff className="h-4 w-4" />
+                  </div>
+                  <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                    ERR-012C
+                  </span>
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-slate-900 block">
+                    Simular Falla de Conexión (ERR-012C)
+                  </span>
+                  <span className="text-[11px] text-slate-500 block mt-0.5">
+                    Banner rojo: problema de conexión con código de soporte.
+                  </span>
+                </div>
+              </button>
+
+              {/* 4. Falla de Agenda (ERR-030D) */}
+              <button
+                type="button"
+                id="sim-alert-err-030d-btn"
+                onClick={() => triggerSystemAlert("ERR-030D")}
+                className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                  systemAlert?.code === "ERR-030D"
+                    ? "bg-amber-50 border-amber-500 ring-2 ring-amber-500/15"
+                    : "bg-white border-slate-200 hover:border-amber-300"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-7 w-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <CalendarClock className="h-4 w-4" />
+                  </div>
+                  <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                    ERR-030D
+                  </span>
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-slate-900 block">
+                    Simular Falla de Agenda (ERR-030D)
+                  </span>
+                  <span className="text-[11px] text-slate-500 block mt-0.5">
+                    Banner ámbar: retraso en sincronización del calendario.
+                  </span>
+                </div>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </form>
   );
