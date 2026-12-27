@@ -12,11 +12,13 @@ import {
   Bot,
   Building2,
   CalendarDays,
+  FileText,
   Home,
   Layers,
   LogOut,
   Menu,
   MessageSquare,
+  Mic,
   PhoneCall,
   PlusCircle,
   Scale,
@@ -47,8 +49,10 @@ export type NavTab =
   | OperationalBoardTab
   | "horarios"
   | "conversaciones"
+  | "plantillas"
   | "llamadas"
-  | "agente"
+  | "agente_conversacional"
+  | "agente_llamadas"
   | "equipo"
   | "billetera"
   | "configuracion"
@@ -117,6 +121,8 @@ export default function DashboardShell({
     setActiveIndustry,
     currentDataset,
     agentConfig,
+    voiceAgentConfig,
+    whatsappTemplates,
     restaurantTables,
     clinicRooms,
     lawyers,
@@ -135,6 +141,9 @@ export default function DashboardShell({
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const humanAlertCount = conversations.filter((c) => !c.aiEnabled).length;
+  const approvedTemplatesCount = whatsappTemplates.filter(
+    (t) => t.status === "Aprobada"
+  ).length;
   const isLowBalance = prepaidBalanceUsd <= 10.0;
   const isSuperadmin = session?.role === "superadmin";
 
@@ -171,8 +180,28 @@ export default function DashboardShell({
       badge: humanAlertCount > 0 ? humanAlertCount : undefined,
       badgeTone: "amber",
     },
+    {
+      id: "plantillas",
+      label: "Plantillas",
+      icon: FileText,
+      badge: approvedTemplatesCount > 0 ? approvedTemplatesCount : undefined,
+      badgeTone: "teal",
+    },
     { id: "llamadas", label: "Llamadas IA", icon: PhoneCall },
-    { id: "agente", label: "Agente IA", icon: Bot },
+    {
+      id: "agente_conversacional",
+      label: "Agente IA Conversacional",
+      icon: Bot,
+      badge: agentConfig.enabled !== false ? "ON" : "OFF",
+      badgeTone: agentConfig.enabled !== false ? "teal" : "amber",
+    },
+    {
+      id: "agente_llamadas",
+      label: "Agente IA de Llamadas",
+      icon: Mic,
+      badge: voiceAgentConfig.enabled ? "ON" : "OFF",
+      badgeTone: voiceAgentConfig.enabled ? "teal" : "amber",
+    },
     { id: "equipo", label: "Equipo y Usuarios", icon: Users },
     { id: "billetera", label: "Billetera y Consumo", icon: Wallet },
     { id: "configuracion", label: "Configuración", icon: Settings },

@@ -17,19 +17,27 @@ import {
   IndustryKey,
   LawyerProfile,
   LegalConsultation,
+  LegalSpecialty,
+  MediaAttachment,
+  MedicalSpecialty,
   OmnichannelConversation,
   PropertyVisit,
   ProviderConsumptionBreakdown,
+  RealEstateAdvisor,
   RealEstateProperty,
   RechargeRecord,
   RestaurantTable,
+  SpecialistWorker,
   SuperadminClientOrg,
   SystemAlertCode,
   SystemStatusAlert,
   TableReservation,
   TeamMember,
   TeamMemberRole,
+  TemplateStatus,
+  VoiceAgentConfig,
   WeeklyScheduleDay,
+  WhatsAppTemplate,
 } from "@/types/schema";
 import {
   INDUSTRY_DATASETS,
@@ -45,8 +53,19 @@ import {
   INITIAL_CLINIC_ROOMS,
   INITIAL_LAWYERS,
   INITIAL_REAL_ESTATE_PROPERTIES,
+  LEGAL_SPECIALTIES,
+  MEDICAL_SPECIALTIES,
+  REAL_ESTATE_ADVISORS,
 } from "@/data/industryBoardsData";
 import { INITIAL_SCHEDULES_BY_INDUSTRY } from "@/data/scheduleData";
+import {
+  ALL_CONVERSATION_CHANNELS,
+  EXTRA_MULTICHANNEL_CONVERSATIONS_BY_INDUSTRY,
+  INITIAL_BUSINESS_FILES_BY_INDUSTRY,
+  INITIAL_SPECIALISTS_BY_INDUSTRY,
+  INITIAL_VOICE_AGENT_BY_INDUSTRY,
+  INITIAL_WHATSAPP_TEMPLATES_BY_INDUSTRY,
+} from "@/data/extensionsData";
 import {
   DEMO_SESSION_PROFILES,
   clearStoredDemoSession,
@@ -129,6 +148,7 @@ interface AppContextType {
 
   // 4. Real Estate Board ("Propiedades y Visitas")
   realEstateProperties: RealEstateProperty[];
+  realEstateAdvisors: RealEstateAdvisor[];
   schedulePropertyVisit: (
     propertyId: string,
     visit: PropertyVisit,
@@ -145,12 +165,29 @@ interface AppContextType {
   ) => void;
   releaseBarberChair: (barberId: string) => void;
 
-  // 3-Column Integrated Inbox & Interactive AI Chatbot Simulator
+  // 3-Column Integrated Multichannel Inbox & Interactive AI Chatbot Simulator
   conversations: OmnichannelConversation[];
   typingConversationId: string | null;
   toggleConversationAI: (conversationId: string) => void;
   sendChatMessage: (conversationId: string, text: string) => void;
+  sendTemplateToConversation: (
+    conversationId: string,
+    template: WhatsAppTemplate,
+    resolvedText: string
+  ) => void;
   updateConversationNotes: (conversationId: string, notes: string) => void;
+
+  // WhatsApp Templates Module ("Plantillas")
+  whatsappTemplates: WhatsAppTemplate[];
+  createWhatsAppTemplate: (
+    tpl: Omit<WhatsAppTemplate, "id" | "status" | "updatedAt">
+  ) => void;
+  updateWhatsAppTemplateStatus: (
+    templateId: string,
+    status: TemplateStatus,
+    rejectionReason?: string
+  ) => void;
+  deleteWhatsAppTemplate: (templateId: string) => void;
 
   // AI Voice Calls & Transcript Drawer
   calls: AICallRecord[];
@@ -158,11 +195,25 @@ interface AppContextType {
   openCallDrawer: (call: AICallRecord) => void;
   closeCallDrawer: () => void;
 
-  // AI Agent Structured Config & Custom Assistant Name
+  // Module 2A: Conversational AI Agent (Messaging)
   agentConfig: AgentConfig;
   saveAgentConfig: (config: AgentConfig) => void;
+  toggleConversationalAgentEnabled: (enabled: boolean) => void;
   updateAssistantName: (name: string) => void;
   resetAgentConfigToDefault: () => void;
+
+  // Module 2B: Voice Calls AI Agent (Phone)
+  voiceAgentConfig: VoiceAgentConfig;
+  saveVoiceAgentConfig: (config: VoiceAgentConfig) => void;
+  toggleVoiceAgentEnabled: (enabled: boolean) => void;
+  resetVoiceAgentConfigToDefault: () => void;
+
+  // Business Media Files / Photos / PDF Catalogs
+  businessFiles: MediaAttachment[];
+  addBusinessFile: (
+    file: Omit<MediaAttachment, "id" | "uploadedAt">
+  ) => MediaAttachment;
+  removeBusinessFile: (fileId: string) => void;
 
   // Weekly Schedule & Monthly Visual Availability Calendar (Green / Red)
   businessSchedule: BusinessScheduleState;
@@ -186,20 +237,44 @@ interface AppContextType {
     tone: AgentConfig["tone"];
   }) => void;
 
-  // Team & Multi-User Management (Owner + Sub-users @ $10/mo)
+  // Team, Multi-User ($10/mo) & Synced Specialists
   teamMembers: TeamMember[];
   addTeamMember: (member: {
     name: string;
     email: string;
+    phone?: string;
+    specialty?: string;
     role: Exclude<TeamMemberRole, "Owner">;
     channels: string[];
   }) => void;
+  updateTeamMember: (
+    memberId: string,
+    updates: {
+      name: string;
+      email: string;
+      phone: string;
+      specialty: string;
+      role: TeamMemberRole;
+    }
+  ) => void;
   toggleTeamMemberStatus: (memberId: string) => void;
   updateTeamMemberRole: (
     memberId: string,
     role: Exclude<TeamMemberRole, "Owner">
   ) => void;
   removeTeamMember: (memberId: string) => void;
+
+  specialists: SpecialistWorker[];
+  updateSpecialist: (
+    specialistId: string,
+    updates: {
+      name: string;
+      email: string;
+      phone: string;
+      specialty: string;
+      role: Exclude<TeamMemberRole, "Owner">;
+    }
+  ) => void;
 
   // Superadmin Multi-Tenant Client Organizations
   superadminClients: SuperadminClientOrg[];
@@ -255,6 +330,23 @@ const SYSTEM_ALERT_CATALOG: Record<
   },
 };
 
+function buildInitialDatasets(): Record<IndustryKey, IndustryDataset> {
+  const cloned = structuredClone(INDUSTRY_DATASETS);
+  (Object.keys(cloned) as IndustryKey[]).forEach((key) => {
+    const extra = structuredClone(
+      EXTRA_MULTICHANNEL_CONVERSATIONS_BY_INDUSTRY[key] || []
+    );
+    cloned[key].conversations = [...cloned[key].conversations, ...extra];
+    cloned[key].agentConfig = {
+      ...cloned[key].agentConfig,
+      enabled: cloned[key].agentConfig.enabled ?? true,
+      enabledChannels:
+        cloned[key].agentConfig.enabledChannels ?? [...ALL_CONVERSATION_CHANNELS],
+    };
+  });
+  return cloned;
+}
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -265,7 +357,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [datasetsByIndustry, setDatasetsByIndustry] = useState<
     Record<IndustryKey, IndustryDataset>
-  >(() => structuredClone(INDUSTRY_DATASETS));
+  >(() => buildInitialDatasets());
 
   const [brandName, setBrandName] = useState<string>("NexaAI Cloud");
   const [assistantActive, setAssistantActive] = useState<boolean>(true);
@@ -291,10 +383,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     structuredClone(INITIAL_LAWYERS)
   );
 
-  // 4. Real Estate Properties State
+  // 4. Real Estate Properties & Synced Advisors State
   const [realEstateProperties, setRealEstateProperties] = useState<
     RealEstateProperty[]
   >(() => structuredClone(INITIAL_REAL_ESTATE_PROPERTIES));
+  const [realEstateAdvisors, setRealEstateAdvisors] = useState<
+    RealEstateAdvisor[]
+  >(() => structuredClone(REAL_ESTATE_ADVISORS));
 
   // 5. Barbershop Barbers State
   const [barbers, setBarbers] = useState<BarberProfile[]>(() =>
@@ -305,6 +400,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [schedulesByIndustry, setSchedulesByIndustry] = useState<
     Record<IndustryKey, BusinessScheduleState>
   >(() => structuredClone(INITIAL_SCHEDULES_BY_INDUSTRY));
+
+  // 7. WhatsApp Templates per Industry
+  const [templatesByIndustry, setTemplatesByIndustry] = useState<
+    Record<IndustryKey, WhatsAppTemplate[]>
+  >(() => structuredClone(INITIAL_WHATSAPP_TEMPLATES_BY_INDUSTRY));
+
+  // 8. Independent Voice Calls AI Agent per Industry
+  const [voiceAgentByIndustry, setVoiceAgentByIndustry] = useState<
+    Record<IndustryKey, VoiceAgentConfig>
+  >(() => structuredClone(INITIAL_VOICE_AGENT_BY_INDUSTRY));
+
+  // 9. Business Media Files / Photos / PDFs per Industry
+  const [filesByIndustry, setFilesByIndustry] = useState<
+    Record<IndustryKey, MediaAttachment[]>
+  >(() => structuredClone(INITIAL_BUSINESS_FILES_BY_INDUSTRY));
+
+  // 10. Synced Specialists per Industry
+  const [specialistsByIndustry, setSpecialistsByIndustry] = useState<
+    Record<IndustryKey, SpecialistWorker[]>
+  >(() => structuredClone(INITIAL_SPECIALISTS_BY_INDUSTRY));
 
   // Apple-style Welcome & 3-Step Onboarding Wizard state
   const [showOnboarding, setShowOnboarding] = useState<boolean>(false);
@@ -1251,6 +1366,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addTeamMember = (member: {
     name: string;
     email: string;
+    phone?: string;
+    specialty?: string;
     role: Exclude<TeamMemberRole, "Owner">;
     channels: string[];
   }) => {
@@ -1259,6 +1376,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       organizationId: `org_${activeIndustry}_demo`,
       name: member.name.trim(),
       email: member.email.trim().toLowerCase(),
+      phone: member.phone?.trim() || "+56 9 8000 0000",
+      specialty: member.specialty?.trim() || "Atención General",
       role: member.role,
       status: "Activo",
       channels: member.channels.length ? member.channels : ["WhatsApp"],
@@ -1273,6 +1392,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     showToast(
       `Sub-usuario "${created.name}" (${created.role}) agregado al equipo (+$10 USD/mes).`
     );
+  };
+
+  const updateTeamMember = (
+    memberId: string,
+    updates: {
+      name: string;
+      email: string;
+      phone: string;
+      specialty: string;
+      role: TeamMemberRole;
+    }
+  ) => {
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      teamMembers: ds.teamMembers.map((m) => {
+        if (m.id !== memberId) return m;
+        return {
+          ...m,
+          name: updates.name.trim() || m.name,
+          email: updates.email.trim().toLowerCase() || m.email,
+          phone: updates.phone.trim(),
+          specialty: updates.specialty.trim(),
+          role: m.role === "Owner" ? "Owner" : updates.role,
+        };
+      }),
+    }));
+    showToast(`Datos de "${updates.name.trim()}" actualizados correctamente.`);
   };
 
   const toggleTeamMemberStatus = (memberId: string) => {
@@ -1573,6 +1719,283 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  // ============================================================================
+  // NEW MODULES: WHATSAPP TEMPLATES, VOICE AI AGENT, FILES & SYNCED SPECIALISTS
+  // ============================================================================
+  const whatsappTemplates = templatesByIndustry[activeIndustry];
+  const voiceAgentConfig = voiceAgentByIndustry[activeIndustry];
+  const businessFiles = filesByIndustry[activeIndustry];
+  const specialists = specialistsByIndustry[activeIndustry];
+
+  const createWhatsAppTemplate = (
+    tpl: Omit<WhatsAppTemplate, "id" | "status" | "updatedAt">
+  ) => {
+    const cleanName = tpl.name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "_");
+    const created: WhatsAppTemplate = {
+      ...tpl,
+      name: cleanName || `plantilla_${Date.now().toString().slice(-4)}`,
+      id: `tpl-${Date.now()}`,
+      status: "Pendiente",
+      updatedAt: "Enviada justo ahora",
+    };
+    setTemplatesByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: [created, ...prev[activeIndustry]],
+    }));
+    showToast(
+      `Plantilla "${created.name}" enviada a revisión (estado: Pendiente).`
+    );
+  };
+
+  const updateWhatsAppTemplateStatus = (
+    templateId: string,
+    status: TemplateStatus,
+    rejectionReason?: string
+  ) => {
+    setTemplatesByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: prev[activeIndustry].map((t) =>
+        t.id === templateId
+          ? {
+              ...t,
+              status,
+              rejectionReason:
+                status === "Rechazada"
+                  ? rejectionReason ||
+                    "Ajusta el texto para evitar promesas promocionales absolutas y vuelve a enviar."
+                  : undefined,
+              updatedAt: "Actualizada justo ahora",
+            }
+          : t
+      ),
+    }));
+    showToast(`Estado de plantilla actualizado a "${status}".`);
+  };
+
+  const deleteWhatsAppTemplate = (templateId: string) => {
+    setTemplatesByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: prev[activeIndustry].filter((t) => t.id !== templateId),
+    }));
+    showToast("Plantilla eliminada.");
+  };
+
+  const sendTemplateToConversation = (
+    conversationId: string,
+    template: WhatsAppTemplate,
+    resolvedText: string
+  ) => {
+    const nowTime = new Date().toLocaleTimeString("es-MX", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const senderLabel = currentDataset.agentConfig.assistantName;
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      conversations: ds.conversations.map((conv) => {
+        if (conv.id !== conversationId) return conv;
+        return {
+          ...conv,
+          lastMessage: `[Plantilla: ${template.name}] ${resolvedText}`,
+          lastTime: "Ahora",
+          unreadCount: 0,
+          messages: [
+            ...conv.messages,
+            {
+              id: `msg-tpl-${Date.now()}`,
+              sender: "staff",
+              senderName: `${senderLabel} · Plantilla`,
+              text: resolvedText,
+              time: nowTime,
+              templateName: template.name,
+            },
+          ],
+        };
+      }),
+    }));
+    showToast(`Plantilla "${template.name}" enviada al contacto.`);
+  };
+
+  const toggleConversationalAgentEnabled = (enabled: boolean) => {
+    updateIndustryDataset(activeIndustry, (ds) => ({
+      ...ds,
+      agentConfig: {
+        ...ds.agentConfig,
+        enabled,
+      },
+    }));
+    showToast(
+      enabled
+        ? "Agente IA Conversacional activado para mensajería."
+        : "Agente IA Conversacional pausado."
+    );
+  };
+
+  const saveVoiceAgentConfig = (config: VoiceAgentConfig) => {
+    setVoiceAgentByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: structuredClone(config),
+    }));
+    showToast(
+      `Agente IA de Llamadas "${config.assistantName}" guardado correctamente.`
+    );
+  };
+
+  const toggleVoiceAgentEnabled = (enabled: boolean) => {
+    setVoiceAgentByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: {
+        ...prev[activeIndustry],
+        enabled,
+      },
+    }));
+    showToast(
+      enabled
+        ? "Agente IA de Llamadas activado para atención telefónica."
+        : "Agente IA de Llamadas pausado."
+    );
+  };
+
+  const resetVoiceAgentConfigToDefault = () => {
+    setVoiceAgentByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: structuredClone(
+        INITIAL_VOICE_AGENT_BY_INDUSTRY[activeIndustry]
+      ),
+    }));
+    showToast("Agente IA de Llamadas restaurado a valores predeterminados.");
+  };
+
+  const addBusinessFile = (
+    file: Omit<MediaAttachment, "id" | "uploadedAt">
+  ): MediaAttachment => {
+    const created: MediaAttachment = {
+      ...file,
+      id: `file-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      uploadedAt: "Subido justo ahora",
+    };
+    setFilesByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: [created, ...prev[activeIndustry]],
+    }));
+    showToast(`Archivo "${created.name}" guardado en la biblioteca del negocio.`);
+    return created;
+  };
+
+  const removeBusinessFile = (fileId: string) => {
+    setFilesByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: prev[activeIndustry].filter((f) => f.id !== fileId),
+    }));
+    showToast("Archivo eliminado de la biblioteca.");
+  };
+
+  const updateSpecialist = (
+    specialistId: string,
+    updates: {
+      name: string;
+      email: string;
+      phone: string;
+      specialty: string;
+      role: Exclude<TeamMemberRole, "Owner">;
+    }
+  ) => {
+    const cleanName = updates.name.trim();
+    const cleanSpecialty = updates.specialty.trim();
+    const existing = specialistsByIndustry[activeIndustry].find(
+      (s) => s.id === specialistId
+    );
+    if (!existing || !cleanName) return;
+
+    setSpecialistsByIndustry((prev) => ({
+      ...prev,
+      [activeIndustry]: prev[activeIndustry].map((s) =>
+        s.id === specialistId
+          ? {
+              ...s,
+              name: cleanName,
+              email: updates.email.trim().toLowerCase() || s.email,
+              phone: updates.phone.trim() || s.phone,
+              specialty: cleanSpecialty || s.specialty,
+              role: updates.role,
+            }
+          : s
+      ),
+    }));
+
+    // Live sync with the active industry's operational agenda / consultas board
+    const boardId = existing.linkedBoardId;
+    if (boardId) {
+      if (activeIndustry === "clinica") {
+        setClinicRooms((prev) =>
+          prev.map((room) => {
+            if (room.id !== boardId) return room;
+            const validSpec = MEDICAL_SPECIALTIES.find(
+              (ms) => ms.toLowerCase() === cleanSpecialty.toLowerCase()
+            );
+            return {
+              ...room,
+              doctorName: cleanName,
+              specialty: (validSpec as MedicalSpecialty) || room.specialty,
+            };
+          })
+        );
+      } else if (activeIndustry === "abogados") {
+        setLawyers((prev) =>
+          prev.map((lawyer) => {
+            if (lawyer.id !== boardId) return lawyer;
+            const validSpec = LEGAL_SPECIALTIES.find(
+              (ls) => ls.toLowerCase() === cleanSpecialty.toLowerCase()
+            );
+            return {
+              ...lawyer,
+              name: cleanName,
+              specialty: (validSpec as LegalSpecialty) || lawyer.specialty,
+            };
+          })
+        );
+      } else if (activeIndustry === "barberia") {
+        setBarbers((prev) =>
+          prev.map((barber) =>
+            barber.id === boardId
+              ? {
+                  ...barber,
+                  name: cleanName,
+                  specialty: cleanSpecialty || barber.specialty,
+                }
+              : barber
+          )
+        );
+      } else if (activeIndustry === "inmobiliaria") {
+        setRealEstateAdvisors((prev) =>
+          prev.map((adv) =>
+            adv.id === boardId ? { ...adv, name: cleanName } : adv
+          )
+        );
+        setRealEstateProperties((prev) =>
+          prev.map((prop) =>
+            prop.visit && prop.visit.advisorId === boardId
+              ? {
+                  ...prop,
+                  visit: {
+                    ...prop.visit,
+                    advisorName: cleanName,
+                  },
+                }
+              : prop
+          )
+        );
+      }
+    }
+
+    showToast(
+      `Especialista "${cleanName}" actualizado y sincronizado con la vista de agenda/consultas.`
+    );
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -1617,6 +2040,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         scheduleLegalConsultation,
         releaseLawyerSlot,
         realEstateProperties,
+        realEstateAdvisors,
         schedulePropertyVisit,
         releasePropertyVisit,
         barbers,
@@ -1626,15 +2050,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         typingConversationId,
         toggleConversationAI,
         sendChatMessage,
+        sendTemplateToConversation,
         updateConversationNotes,
+        whatsappTemplates,
+        createWhatsAppTemplate,
+        updateWhatsAppTemplateStatus,
+        deleteWhatsAppTemplate,
         calls: currentDataset.calls,
         selectedCallForDrawer,
         openCallDrawer,
         closeCallDrawer,
         agentConfig: currentDataset.agentConfig,
         saveAgentConfig,
+        toggleConversationalAgentEnabled,
         updateAssistantName,
         resetAgentConfigToDefault,
+        voiceAgentConfig,
+        saveVoiceAgentConfig,
+        toggleVoiceAgentEnabled,
+        resetVoiceAgentConfigToDefault,
+        businessFiles,
+        addBusinessFile,
+        removeBusinessFile,
         businessSchedule,
         updateWeeklySchedule,
         toggleCalendarDate,
@@ -1644,9 +2081,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         completeOnboarding,
         teamMembers: currentDataset.teamMembers,
         addTeamMember,
+        updateTeamMember,
         toggleTeamMemberStatus,
         updateTeamMemberRole,
         removeTeamMember,
+        specialists,
+        updateSpecialist,
         superadminClients,
         toggleClientOrgStatus,
         updateClientOrgTechConfig,

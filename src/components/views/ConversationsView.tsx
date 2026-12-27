@@ -2,14 +2,24 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useApp } from "@/context/AppContext";
-import { IndustryKey } from "@/types/schema";
+import {
+  ConversationChannel,
+  IndustryKey,
+  WhatsAppTemplate,
+} from "@/types/schema";
+import { ALL_CONVERSATION_CHANNELS } from "@/data/extensionsData";
 import {
   AlertCircle,
   Bot,
   CalendarPlus,
+  Camera,
   CheckCircle2,
   DollarSign,
+  FileText,
+  Globe,
   Mail,
+  MessageCircle,
+  MessageSquare,
   Phone,
   Save,
   Search,
@@ -17,6 +27,7 @@ import {
   Sparkles,
   Tag,
   UserCheck,
+  X,
 } from "lucide-react";
 
 const QUICK_SIMULATOR_PROMPTS: Record<IndustryKey, string[]> = {
@@ -42,14 +53,51 @@ const QUICK_SIMULATOR_PROMPTS: Record<IndustryKey, string[]> = {
   ],
 };
 
+const CHANNEL_META: Record<
+  ConversationChannel,
+  {
+    shortLabel: string;
+    badgeClass: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  WhatsApp: {
+    shortLabel: "WhatsApp",
+    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    icon: MessageCircle,
+  },
+  Instagram: {
+    shortLabel: "Instagram",
+    badgeClass: "bg-pink-50 text-pink-700 border-pink-200",
+    icon: Camera,
+  },
+  Facebook: {
+    shortLabel: "Facebook",
+    badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
+    icon: MessageSquare,
+  },
+  "Sitio Web": {
+    shortLabel: "Sitio Web",
+    badgeClass: "bg-sky-50 text-sky-700 border-sky-200",
+    icon: Globe,
+  },
+  "Correo electrónico": {
+    shortLabel: "Correo",
+    badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
+    icon: Mail,
+  },
+};
+
 export default function ConversationsView() {
   const {
     conversations,
+    whatsappTemplates,
     activeIndustry,
     currentDataset,
     typingConversationId,
     toggleConversationAI,
     sendChatMessage,
+    sendTemplateToConversation,
     updateConversationNotes,
     showToast,
   } = useApp();
@@ -57,6 +105,9 @@ export default function ConversationsView() {
   const [selectedConvId, setSelectedConvId] = useState<string>(
     conversations[0]?.id || ""
   );
+  const [channelFilter, setChannelFilter] = useState<
+    "Todos" | ConversationChannel
+  >("Todos");
   const [filterMode, setFilterMode] = useState<
     "Todas" | "Control Humano" | "IA Activa"
   >("Todas");
@@ -64,18 +115,55 @@ export default function ConversationsView() {
   const [inputText, setInputText] = useState<string>("");
   const [draftNotes, setDraftNotes] = useState<string>("");
 
+  // Send Approved WhatsApp Template Modal state
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
+  const [var1, setVar1] = useState<string>("");
+  const [var2, setVar2] = useState<string>("");
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
-  // Keep selectedConvId synced whenever industry changes
+  const approvedTemplates = whatsappTemplates.filter(
+    (t) => t.status === "Aprobada"
+  );
+
+  const filteredConversations = conversations.filter((c) => {
+    const matchesChannel =
+      channelFilter === "Todos" ? true : c.channel === channelFilter;
+    const matchesMode =
+      filterMode === "Control Humano"
+        ? !c.aiEnabled
+        : filterMode === "IA Activa"
+        ? c.aiEnabled
+        : true;
+    const matchesSearch =
+      c.contactName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      c.contactPhone.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      c.tag.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      c.channel.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesChannel && matchesMode && matchesSearch;
+  });
+
+  // Keep selectedConvId synced whenever industry or channel filter changes
   useEffect(() => {
-    const exists = conversations.some((c) => c.id === selectedConvId);
-    if (!exists && conversations.length > 0) {
+    const existsInFiltered = filteredConversations.some(
+      (c) => c.id === selectedConvId
+    );
+    if (!existsInFiltered && filteredConversations.length > 0) {
+      setSelectedConvId(filteredConversations[0].id);
+    } else if (
+      filteredConversations.length === 0 &&
+      conversations.length > 0 &&
+      !conversations.some((c) => c.id === selectedConvId)
+    ) {
       setSelectedConvId(conversations[0].id);
     }
-  }, [conversations, selectedConvId]);
+  }, [conversations, filteredConversations, selectedConvId]);
 
   const activeConv =
-    conversations.find((c) => c.id === selectedConvId) || conversations[0];
+    filteredConversations.find((c) => c.id === selectedConvId) ||
+    filteredConversations[0] ||
+    conversations[0];
 
   useEffect(() => {
     if (activeConv) {
@@ -90,20 +178,6 @@ export default function ConversationsView() {
 
   const humanControlCount = conversations.filter((c) => !c.aiEnabled).length;
   const aiActiveCount = conversations.filter((c) => c.aiEnabled).length;
-
-  const filteredConversations = conversations.filter((c) => {
-    const matchesMode =
-      filterMode === "Control Humano"
-        ? !c.aiEnabled
-        : filterMode === "IA Activa"
-        ? c.aiEnabled
-        : true;
-    const matchesSearch =
-      c.contactName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.contactPhone.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.tag.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesMode && matchesSearch;
-  });
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,24 +194,60 @@ export default function ConversationsView() {
     sendChatMessage(activeConv.id, promptText);
   };
 
+  const openTemplatePicker = () => {
+    if (!activeConv) return;
+    const first = approvedTemplates[0];
+    setSelectedTemplateId(first?.id || "");
+    setVar1(activeConv.contactName.split(" ")[0] || activeConv.contactName);
+    setVar2("Mañana 16:00 hrs");
+    setTemplateModalOpen(true);
+  };
+
+  const selectedTemplate: WhatsAppTemplate | undefined =
+    approvedTemplates.find((t) => t.id === selectedTemplateId) ||
+    approvedTemplates[0];
+
+  const resolveTemplateBody = (tpl: WhatsAppTemplate) =>
+    tpl.body
+      .replace(/\{\{1\}\}/g, var1.trim() || activeConv?.contactName || "Cliente")
+      .replace(/\{\{2\}\}/g, var2.trim() || currentDataset.businessName)
+      .replace(/\{\{3\}\}/g, "16:00 hrs");
+
+  const handleConfirmSendTemplate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeConv || !selectedTemplate) return;
+    sendTemplateToConversation(
+      activeConv.id,
+      selectedTemplate,
+      resolveTemplateBody(selectedTemplate)
+    );
+    setTemplateModalOpen(false);
+  };
+
   const isBotTyping =
     activeConv && typingConversationId === activeConv.id;
 
+  const activeChannelMeta = activeConv
+    ? CHANNEL_META[activeConv.channel]
+    : CHANNEL_META.WhatsApp;
+  const ActiveChannelIcon = activeChannelMeta.icon;
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Compact Top Summary Strip */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-xl font-bold text-slate-900">
-              Inbox Omnicanal Interactivo
+              Bandeja Omnicanal Interactiva
             </h2>
             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-[#0D9488] border border-teal-200">
               {currentDataset.businessName} • {currentDataset.agentConfig.assistantName}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Con <strong>IA Activa (Simulador Bot)</strong> escribe como cliente y recibe respuesta automática de <strong>{currentDataset.agentConfig.assistantName}</strong> en 1s. Con <strong>Control Humano</strong> responde como operador.
+            Filtra chats por canal, envía plantillas aprobadas o prueba en vivo el simulador de{" "}
+            <strong>{currentDataset.agentConfig.assistantName}</strong>.
           </p>
         </div>
 
@@ -154,6 +264,69 @@ export default function ConversationsView() {
         </div>
       </div>
 
+      {/* MULTICHANNEL FILTER TABS (WhatsApp, Instagram, Facebook, Sitio Web, Correo) */}
+      <div
+        className="flex flex-wrap items-center gap-2 bg-white border border-slate-200/90 rounded-2xl p-2 shadow-2xs"
+        role="tablist"
+        aria-label="Filtros de canal de conversaciones"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={channelFilter === "Todos"}
+          onClick={() => setChannelFilter("Todos")}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            channelFilter === "Todos"
+              ? "bg-[#0F172A] text-white shadow-2xs"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <span>Todos los canales</span>
+          <span
+            className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+              channelFilter === "Todos"
+                ? "bg-white/20 text-white"
+                : "bg-slate-200 text-slate-700"
+            }`}
+          >
+            {conversations.length}
+          </span>
+        </button>
+
+        {ALL_CONVERSATION_CHANNELS.map((ch) => {
+          const meta = CHANNEL_META[ch];
+          const Icon = meta.icon;
+          const count = conversations.filter((c) => c.channel === ch).length;
+          const isSelected = channelFilter === ch;
+          return (
+            <button
+              key={ch}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setChannelFilter(ch)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                isSelected
+                  ? "bg-[#0D9488] text-white border-[#0D9488] shadow-2xs"
+                  : "bg-slate-50/80 text-slate-700 border-slate-200/80 hover:border-teal-300 hover:bg-white"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span>{ch}</span>
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                  isSelected
+                    ? "bg-white/25 text-white"
+                    : "bg-white text-slate-600 border border-slate-200"
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* 3-COLUMN INTEGRATED INBOX */}
       <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[620px]">
         {/* COLUMN 1 (LEFT - 3 cols): Contact List */}
@@ -165,7 +338,7 @@ export default function ConversationsView() {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Buscar contacto o etiqueta..."
+                placeholder="Buscar contacto o canal..."
                 className="w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#0D9488] focus:outline-hidden"
               />
             </div>
@@ -193,6 +366,8 @@ export default function ConversationsView() {
           <div className="divide-y divide-slate-100 overflow-y-auto flex-1 max-h-[540px]">
             {filteredConversations.map((conv) => {
               const isSelected = activeConv?.id === conv.id;
+              const chMeta = CHANNEL_META[conv.channel];
+              const ChIcon = chMeta.icon;
               return (
                 <button
                   key={conv.id}
@@ -224,7 +399,13 @@ export default function ConversationsView() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1 mt-1">
+                    <div className="flex flex-wrap items-center gap-1 mt-1">
+                      <span
+                        className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${chMeta.badgeClass}`}
+                      >
+                        <ChIcon className="h-2.5 w-2.5" />
+                        <span>{chMeta.shortLabel}</span>
+                      </span>
                       <span
                         className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
                           conv.aiEnabled
@@ -232,7 +413,7 @@ export default function ConversationsView() {
                             : "bg-amber-100 text-amber-800 border-amber-300"
                         }`}
                       >
-                        {conv.aiEnabled ? "IA Activa" : "Control Humano"}
+                        {conv.aiEnabled ? "IA" : "Humano"}
                       </span>
                     </div>
 
@@ -246,7 +427,7 @@ export default function ConversationsView() {
 
             {filteredConversations.length === 0 && (
               <div className="p-6 text-center text-xs text-slate-400">
-                No hay conversaciones que coincidan con el filtro.
+                No hay conversaciones en este canal o filtro.
               </div>
             )}
           </div>
@@ -255,16 +436,24 @@ export default function ConversationsView() {
         {/* COLUMN 2 (CENTER - 6 cols): Active Chat & Fictitious AI Chatbot */}
         {activeConv ? (
           <div className="lg:col-span-6 flex flex-col justify-between bg-slate-50/50 border-b lg:border-b-0 lg:border-r border-slate-200">
-            {/* Chat Header with Interactive IA Activa (Simulador Bot) / Control Humano Switch */}
+            {/* Chat Header */}
             <div className="px-5 py-3.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="h-9 w-9 rounded-xl bg-[#0F172A] text-teal-400 flex items-center justify-center font-bold text-xs shrink-0">
                   {activeConv.avatarInitials}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900 truncate">
-                    {activeConv.contactName}
-                  </h3>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-bold text-slate-900 truncate">
+                      {activeConv.contactName}
+                    </h3>
+                    <span
+                      className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${activeChannelMeta.badgeClass}`}
+                    >
+                      <ActiveChannelIcon className="h-3 w-3" />
+                      <span>{activeConv.channel}</span>
+                    </span>
+                  </div>
                   <p className="text-[11px] text-slate-500 truncate">
                     {activeConv.contactPhone} • {activeConv.tag}
                   </p>
@@ -317,7 +506,7 @@ export default function ConversationsView() {
                       isContact ? "items-start" : "items-end"
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 mb-1 px-1">
+                    <div className="flex items-center gap-1.5 mb-1 px-1 flex-wrap">
                       <span className="text-[11px] font-bold text-slate-500">
                         {msg.senderName}
                       </span>
@@ -326,7 +515,12 @@ export default function ConversationsView() {
                           Bot IA
                         </span>
                       )}
-                      {msg.sender === "staff" && (
+                      {msg.templateName && (
+                        <span className="text-[10px] font-bold font-mono bg-emerald-50 text-emerald-700 px-1.5 py-0.2 rounded-md border border-emerald-200">
+                          Plantilla: {msg.templateName}
+                        </span>
+                      )}
+                      {msg.sender === "staff" && !msg.templateName && (
                         <span className="text-[10px] font-semibold bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded-md">
                           Operador
                         </span>
@@ -374,26 +568,42 @@ export default function ConversationsView() {
               <div ref={messagesEndRef} />
             </div>
 
-            {/* Interactive Message Composer */}
+            {/* Interactive Message Composer + Send Approved WhatsApp Template */}
             <div className="p-3.5 bg-white border-t border-slate-200 space-y-2.5">
-              {/* Quick Test Prompts when in IA Simulator Mode */}
-              {activeConv.aiEnabled && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-                    Probar Bot:
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Quick Test Prompts when in IA Simulator Mode */}
+                {activeConv.aiEnabled ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-0.5">
+                      Probar Bot:
+                    </span>
+                    {QUICK_SIMULATOR_PROMPTS[activeIndustry].map((prompt) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        onClick={() => handleQuickPrompt(prompt)}
+                        className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 text-[#0F766E] border border-teal-200/80 transition-colors cursor-pointer"
+                      >
+                        &ldquo;{prompt}&rdquo;
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-[11px] font-semibold text-amber-700">
+                    Respondiendo en modo operador humano
                   </span>
-                  {QUICK_SIMULATOR_PROMPTS[activeIndustry].map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      onClick={() => handleQuickPrompt(prompt)}
-                      className="text-[11px] font-medium px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 text-[#0F766E] border border-teal-200/80 transition-colors cursor-pointer"
-                    >
-                      &ldquo;{prompt}&rdquo;
-                    </button>
-                  ))}
-                </div>
-              )}
+                )}
+
+                <button
+                  type="button"
+                  id="inbox-send-template-btn"
+                  onClick={openTemplatePicker}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition-colors cursor-pointer shrink-0"
+                >
+                  <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Enviar Plantilla ({approvedTemplates.length})</span>
+                </button>
+              </div>
 
               <form onSubmit={handleSend} className="flex items-center gap-2">
                 <input
@@ -453,15 +663,25 @@ export default function ConversationsView() {
               <h4 className="text-sm font-bold text-slate-900 mt-2.5">
                 {activeConv.contactName}
               </h4>
-              <span className="inline-block mt-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-[#0D9488] border border-teal-200">
-                {activeConv.crmStage}
-              </span>
+              <div className="mt-1.5 flex items-center justify-center gap-1.5 flex-wrap">
+                <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 text-[#0D9488] border border-teal-200">
+                  {activeConv.crmStage}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${activeChannelMeta.badgeClass}`}
+                >
+                  <ActiveChannelIcon className="h-2.5 w-2.5" />
+                  <span>{activeConv.channel}</span>
+                </span>
+              </div>
             </div>
 
             <div className="space-y-2.5 text-xs">
               <div className="flex items-center gap-2 text-slate-600">
                 <Phone className="h-3.5 w-3.5 text-[#0D9488] shrink-0" />
-                <span className="font-mono">{activeConv.contactPhone}</span>
+                <span className="font-mono truncate">
+                  {activeConv.contactPhone}
+                </span>
               </div>
               <div className="flex items-center gap-2 text-slate-600">
                 <Mail className="h-3.5 w-3.5 text-[#0D9488] shrink-0" />
@@ -555,6 +775,155 @@ export default function ConversationsView() {
           </div>
         ) : null}
       </div>
+
+      {/* MODAL: Select & Send Approved WhatsApp Template */}
+      {templateModalOpen && activeConv && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="send-template-modal-title"
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="bg-[#0F172A] px-6 py-4 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-lg bg-[#0D9488] flex items-center justify-center">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3
+                    id="send-template-modal-title"
+                    className="text-base font-bold"
+                  >
+                    Enviar Plantilla Aprobada
+                  </h3>
+                  <p className="text-xs text-slate-300">
+                    Para: {activeConv.contactName} ({activeConv.channel})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTemplateModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {approvedTemplates.length === 0 ? (
+              <div className="p-6 text-center space-y-3">
+                <p className="text-sm text-slate-600">
+                  No tienes plantillas aprobadas todavía. Crea y aprueba una en el módulo <strong>Plantillas</strong>.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTemplateModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
+                >
+                  Cerrar
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleConfirmSendTemplate}
+                className="p-6 space-y-4"
+              >
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Selecciona una plantilla aprobada
+                  </label>
+                  <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                    {approvedTemplates.map((tpl) => {
+                      const chosen = selectedTemplate?.id === tpl.id;
+                      return (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          onClick={() => setSelectedTemplateId(tpl.id)}
+                          className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                            chosen
+                              ? "bg-teal-50/80 border-[#0D9488] ring-2 ring-[#0D9488]/15"
+                              : "bg-slate-50 border-slate-200 hover:bg-white"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold font-mono text-slate-900">
+                              {tpl.name}
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 text-[#0F766E]">
+                              {tpl.category}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-600 mt-1 line-clamp-2">
+                            {tpl.body}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {selectedTemplate && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                          Variable {`{{1}}`} (Nombre)
+                        </label>
+                        <input
+                          type="text"
+                          value={var1}
+                          onChange={(e) => setVar1(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-[#0D9488] focus:outline-hidden"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                          Variable {`{{2}}`} (Fecha / Detalle)
+                        </label>
+                        <input
+                          type="text"
+                          value={var2}
+                          onChange={(e) => setVar2(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-[#0D9488] focus:outline-hidden"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                        Vista previa del mensaje a enviar
+                      </span>
+                      <p className="text-xs text-slate-800 leading-relaxed">
+                        {resolveTemplateBody(selectedTemplate)}
+                      </p>
+                    </div>
+                  </>
+                )}
+
+                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setTemplateModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    id="confirm-send-template-btn"
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold shadow-xs cursor-pointer"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>Enviar Plantilla Ahora</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

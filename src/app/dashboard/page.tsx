@@ -18,8 +18,10 @@ import RealEstateView from "@/components/views/RealEstateView";
 import BarbersView from "@/components/views/BarbersView";
 import ScheduleView from "@/components/views/ScheduleView";
 import ConversationsView from "@/components/views/ConversationsView";
+import TemplatesView from "@/components/views/TemplatesView";
 import CallsView from "@/components/views/CallsView";
 import AgentView from "@/components/views/AgentView";
+import VoiceAgentView from "@/components/views/VoiceAgentView";
 import TeamView from "@/components/views/TeamView";
 import WalletView from "@/components/views/WalletView";
 import SettingsView from "@/components/views/SettingsView";
@@ -30,13 +32,22 @@ const VALID_TABS: NavTab[] = [
   ...OPERATIONAL_BOARD_TABS,
   "horarios",
   "conversaciones",
+  "plantillas",
   "llamadas",
-  "agente",
+  "agente_conversacional",
+  "agente_llamadas",
   "equipo",
   "billetera",
   "configuracion",
   "superadmin",
 ];
+
+function normalizeTabParam(raw: string | null): NavTab | null {
+  if (!raw) return null;
+  if (raw === "agente") return "agente_conversacional";
+  if (VALID_TABS.includes(raw as NavTab)) return raw as NavTab;
+  return null;
+}
 
 function DashboardContent() {
   const router = useRouter();
@@ -49,11 +60,11 @@ function DashboardContent() {
     activeIndustry,
   } = useApp();
 
-  const tabParam = searchParams.get("tab") as NavTab | null;
+  const tabParam = normalizeTabParam(searchParams.get("tab"));
   const demoParam = searchParams.get("demo");
 
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
-    if (tabParam && VALID_TABS.includes(tabParam)) return tabParam;
+    if (tabParam) return tabParam;
     if (isValidIndustry(demoParam)) {
       return INDUSTRY_BOARD_META[demoParam].tabId;
     }
@@ -64,7 +75,7 @@ function DashboardContent() {
 
   // Sync URL query tab param changes cleanly
   useEffect(() => {
-    if (tabParam && VALID_TABS.includes(tabParam)) {
+    if (tabParam) {
       setActiveTab(tabParam);
     }
   }, [tabParam]);
@@ -143,8 +154,10 @@ function DashboardContent() {
       )}
       {activeTab === "horarios" && <ScheduleView />}
       {activeTab === "conversaciones" && <ConversationsView />}
+      {activeTab === "plantillas" && <TemplatesView />}
       {activeTab === "llamadas" && <CallsView />}
-      {activeTab === "agente" && <AgentView />}
+      {activeTab === "agente_conversacional" && <AgentView />}
+      {activeTab === "agente_llamadas" && <VoiceAgentView />}
       {activeTab === "equipo" && <TeamView />}
       {activeTab === "billetera" && <WalletView />}
       {activeTab === "configuracion" && <SettingsView />}

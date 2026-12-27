@@ -5,7 +5,6 @@ import { useApp } from "@/context/AppContext";
 import {
   PROPERTY_CATEGORIES,
   PROPERTY_VISIT_SLOTS,
-  REAL_ESTATE_ADVISORS,
 } from "@/data/industryBoardsData";
 import { PropertyCategory } from "@/types/schema";
 import ProfileAvatar from "@/components/ProfileAvatar";
@@ -25,6 +24,7 @@ import {
 export default function RealEstateView() {
   const {
     realEstateProperties,
+    realEstateAdvisors,
     currentDataset,
     schedulePropertyVisit,
     releasePropertyVisit,
@@ -79,7 +79,7 @@ export default function RealEstateView() {
   const handleScheduleVisit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPropertyId || !visitorName.trim()) return;
-    const chosenAdvisor = REAL_ESTATE_ADVISORS.find((a) => a.id === advisorId);
+    const chosenAdvisor = realEstateAdvisors.find((a) => a.id === advisorId);
 
     schedulePropertyVisit(
       selectedPropertyId,
@@ -456,7 +456,7 @@ export default function RealEstateView() {
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-[#0D9488] focus:outline-hidden"
                   >
                     <option value="">Sin asignar / Libre</option>
-                    {REAL_ESTATE_ADVISORS.map((adv) => (
+                    {realEstateAdvisors.map((adv) => (
                       <option key={adv.id} value={adv.id}>
                         {adv.name}
                       </option>

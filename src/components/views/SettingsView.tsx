@@ -11,6 +11,9 @@ import {
   ChevronDown,
   ChevronUp,
   Eye,
+  FileText,
+  Image as ImageIcon,
+  Lock,
   Mail,
   MessageCircle,
   PhoneForwarded,
@@ -19,9 +22,17 @@ import {
   ShieldAlert,
   Smartphone,
   Sparkles,
+  Trash2,
+  Upload,
   WifiOff,
   Wrench,
 } from "lucide-react";
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export default function SettingsView() {
   const {
@@ -31,6 +42,9 @@ export default function SettingsView() {
     updateAssistantName,
     openOnboarding,
     activeIndustry,
+    businessFiles,
+    addBusinessFile,
+    removeBusinessFile,
     systemAlert,
     isSystemAlertDismissed,
     triggerSystemAlert,
@@ -43,6 +57,36 @@ export default function SettingsView() {
     agentConfig.assistantName
   );
   const [alertSimOpen, setAlertSimOpen] = useState(false);
+
+  const handleFilesSelected = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    Array.from(files).forEach((file) => {
+      const isPdf =
+        file.type === "application/pdf" ||
+        file.name.toLowerCase().endsWith(".pdf");
+      if (!isPdf && file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          addBusinessFile({
+            name: file.name,
+            fileType: "image",
+            sizeLabel: formatFileSize(file.size),
+            category: "Foto del negocio",
+            previewUrl:
+              typeof reader.result === "string" ? reader.result : undefined,
+          });
+        };
+        reader.readAsDataURL(file);
+      } else {
+        addBusinessFile({
+          name: file.name,
+          fileType: "pdf",
+          sizeLabel: formatFileSize(file.size),
+          category: "Catálogo / PDF",
+        });
+      }
+    });
+  };
 
   useEffect(() => {
     setFormState(businessConfig);
@@ -342,20 +386,26 @@ export default function SettingsView() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Número Oficial Conectado
+                <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1">
+                    <Lock className="h-3 w-3 text-slate-400" />
+                    <span>Número de Teléfono / WhatsApp del Negocio</span>
+                  </span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                    Solo lectura
+                  </span>
                 </label>
                 <input
                   type="text"
+                  id="settings-whatsapp-phone-readonly"
                   value={formState.whatsappPhone}
-                  onChange={(e) =>
-                    setFormState({
-                      ...formState,
-                      whatsappPhone: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-mono text-slate-800 focus:border-[#0D9488] focus:outline-hidden"
+                  readOnly
+                  aria-readonly="true"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-sm font-mono text-slate-600 cursor-not-allowed select-all focus:outline-hidden"
                 />
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Número oficial verificado. Para solicitar un cambio contacta a soporte.
+                </p>
               </div>
 
               <div>
@@ -365,13 +415,9 @@ export default function SettingsView() {
                 <input
                   type="text"
                   value={formState.whatsappBusinessId}
-                  onChange={(e) =>
-                    setFormState({
-                      ...formState,
-                      whatsappBusinessId: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-mono text-slate-800 focus:border-[#0D9488] focus:outline-hidden"
+                  readOnly
+                  aria-readonly="true"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-sm font-mono text-slate-600 cursor-not-allowed focus:outline-hidden"
                 />
               </div>
             </div>
@@ -458,40 +504,172 @@ export default function SettingsView() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Teléfono Fijo del Negocio
+                <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1">
+                    <Lock className="h-3 w-3 text-slate-400" />
+                    <span>Teléfono del Negocio</span>
+                  </span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                    Solo lectura
+                  </span>
                 </label>
                 <input
                   type="text"
                   value={formState.voiceForwardFrom}
-                  onChange={(e) =>
-                    setFormState({
-                      ...formState,
-                      voiceForwardFrom: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-mono text-slate-800 focus:border-[#0D9488] focus:outline-hidden"
+                  readOnly
+                  aria-readonly="true"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-mono text-slate-600 cursor-not-allowed focus:outline-hidden"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Número Virtual Asignado
+                <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center justify-between gap-1">
+                  <span className="inline-flex items-center gap-1">
+                    <Lock className="h-3 w-3 text-slate-400" />
+                    <span>Número Virtual Asignado</span>
+                  </span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                    Solo lectura
+                  </span>
                 </label>
                 <input
                   type="text"
                   value={formState.voiceVirtualNumber}
-                  onChange={(e) =>
-                    setFormState({
-                      ...formState,
-                      voiceVirtualNumber: e.target.value,
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-mono text-slate-800 focus:border-[#0D9488] focus:outline-hidden"
+                  readOnly
+                  aria-readonly="true"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-mono text-slate-600 cursor-not-allowed focus:outline-hidden"
                 />
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Business Files, Photos & PDF Catalogs Manager */}
+      <div className="rounded-2xl bg-white p-6 border border-slate-200/90 shadow-xs space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-xl bg-teal-50 text-[#0D9488] border border-teal-200/60 flex items-center justify-center shrink-0">
+              <ImageIcon className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Archivos, Fotos y Catálogos del Negocio
+              </h3>
+              <p className="text-xs text-slate-500">
+                Sube imágenes o PDFs (catálogos, menús, fichas, fotos de tus instalaciones) para adjuntarlos a las Preguntas Frecuentes del asistente
+              </p>
+            </div>
+          </div>
+
+          <label
+            htmlFor="settings-media-file-upload"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-bold px-4 py-2.5 shadow-xs transition-colors cursor-pointer self-start sm:self-auto shrink-0"
+          >
+            <Upload className="h-4 w-4" />
+            <span>Subir Fotos o PDF</span>
+            <input
+              id="settings-media-file-upload"
+              type="file"
+              accept="image/*,.pdf"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                handleFilesSelected(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        </div>
+
+        {/* Drag/Click Upload Dropzone */}
+        <label
+          htmlFor="settings-media-dropzone-input"
+          className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border-2 border-dashed border-teal-200 bg-teal-50/30 hover:bg-teal-50/60 px-5 py-4 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-white border border-teal-200 text-[#0D9488] flex items-center justify-center shrink-0">
+              <Upload className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-bold text-slate-800">
+                Haz clic para seleccionar fotos (PNG, JPG, WebP) o documentos PDF
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Quedan disponibles al instante en la biblioteca y en las Preguntas Frecuentes del Agente IA Conversacional
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-bold text-[#0F766E] bg-white px-3 py-1.5 rounded-lg border border-teal-200 shrink-0">
+            {businessFiles.length} archivo(s)
+          </span>
+          <input
+            id="settings-media-dropzone-input"
+            type="file"
+            accept="image/*,.pdf"
+            multiple
+            className="sr-only"
+            onChange={(e) => {
+              handleFilesSelected(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+
+        {/* Uploaded Files Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {businessFiles.map((file) => (
+            <div
+              key={file.id}
+              className="rounded-xl border border-slate-200/90 bg-slate-50/60 overflow-hidden flex flex-col justify-between group hover:border-teal-300 transition-all"
+            >
+              {file.fileType === "image" && file.previewUrl ? (
+                <div className="h-32 w-full bg-slate-900 overflow-hidden relative">
+                  <img
+                    src={file.previewUrl}
+                    alt={file.name}
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-950/75 text-white">
+                    Imagen
+                  </span>
+                </div>
+              ) : (
+                <div className="h-32 w-full bg-slate-100 flex flex-col items-center justify-center gap-2 border-b border-slate-200/70">
+                  <div className="h-11 w-11 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center">
+                    <FileText className="h-6 w-6" />
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                    Documento PDF
+                  </span>
+                </div>
+              )}
+
+              <div className="p-3.5 flex items-start justify-between gap-2 bg-white">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    {file.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {file.sizeLabel} • {file.uploadedAt}
+                  </p>
+                  {file.category && (
+                    <span className="inline-block mt-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-[#0F766E] border border-teal-200/70">
+                      {file.category}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeBusinessFile(file.id)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                  title="Eliminar archivo"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 

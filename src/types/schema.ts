@@ -41,12 +41,31 @@ export interface ActivityMovement {
   status: "Completado" | "Agendado" | "Derivado a humano" | "Confirmado";
 }
 
+export type ConversationChannel =
+  | "WhatsApp"
+  | "Instagram"
+  | "Facebook"
+  | "Sitio Web"
+  | "Correo electrónico";
+
+export interface MediaAttachment {
+  id: string;
+  name: string;
+  fileType: "image" | "pdf";
+  sizeLabel: string;
+  uploadedAt: string;
+  category?: string;
+  previewUrl?: string;
+}
+
 export interface ChatMessage {
   id: string;
   sender: "contact" | "ai" | "staff";
   senderName: string;
   text: string;
   time: string;
+  templateName?: string;
+  attachment?: MediaAttachment;
 }
 
 export interface OmnichannelConversation {
@@ -55,7 +74,7 @@ export interface OmnichannelConversation {
   contactPhone: string;
   contactEmail: string;
   avatarInitials: string;
-  channel: "WhatsApp";
+  channel: ConversationChannel;
   aiEnabled: boolean;
   requiresHumanAlert: boolean;
   lastMessage: string;
@@ -106,9 +125,12 @@ export interface AgentFaqItem {
   id: string;
   question: string;
   answer: string;
+  attachment?: MediaAttachment | null;
 }
 
 export interface AgentConfig {
+  enabled?: boolean;
+  enabledChannels?: ConversationChannel[];
   assistantName: string;
   voiceProfile: string;
   systemPrompt: string;
@@ -131,6 +153,48 @@ export interface AgentConfig {
   faqs: AgentFaqItem[];
 }
 
+export interface VoiceAgentConfig {
+  enabled: boolean;
+  assistantName: string;
+  voiceStyle:
+    | "Voz Femenina Cálida"
+    | "Voz Masculina Ejecutiva"
+    | "Voz Neutra Profesional";
+  tone:
+    | "Profesional y Empático"
+    | "Cercano y Dinámico"
+    | "Ejecutivo y Formal"
+    | "Comercial y Persuasivo";
+  greetingScript: string;
+  transferNumber: string;
+  handoffRules: string[];
+  handoffKeywords: string;
+  faqs: AgentFaqItem[];
+  recordCalls: boolean;
+}
+
+export type TemplateCategory = "Utilidad" | "Marketing" | "Autenticación";
+export type TemplateStatus = "Aprobada" | "Pendiente" | "Rechazada";
+
+export interface WhatsAppTemplateButton {
+  id: string;
+  type: "Respuesta rápida" | "Enlace web" | "Llamar";
+  label: string;
+  value?: string;
+}
+
+export interface WhatsAppTemplate {
+  id: string;
+  name: string;
+  category: TemplateCategory;
+  language: string;
+  body: string;
+  buttons: WhatsAppTemplateButton[];
+  status: TemplateStatus;
+  rejectionReason?: string;
+  updatedAt: string;
+}
+
 export interface WeeklyScheduleDay {
   dayKey: "Lun" | "Mar" | "Mié" | "Jue" | "Vie" | "Sáb" | "Dom";
   dayLabel: string;
@@ -151,12 +215,26 @@ export interface TeamMember {
   organizationId: string;
   name: string;
   email: string;
+  phone?: string;
+  specialty?: string;
   role: TeamMemberRole;
   status: "Activo" | "Pausado";
   channels: string[];
   createdAt: string;
   lastActive: string;
   monthlyCostUsd: number;
+}
+
+export interface SpecialistWorker {
+  id: string;
+  linkedBoardId?: string;
+  name: string;
+  email: string;
+  phone: string;
+  specialty: string;
+  role: Exclude<TeamMemberRole, "Owner">;
+  status: "Activo" | "Pausado";
+  areaLabel: string;
 }
 
 export interface RechargeRecord {

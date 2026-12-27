@@ -416,10 +416,10 @@ export default function HomeView({ onNavigate }: HomeViewProps) {
             </span>
             <button
               type="button"
-              onClick={() => onNavigate("agente")}
+              onClick={() => onNavigate("agente_conversacional")}
               className="font-semibold text-[#0D9488] hover:text-[#0F766E] inline-flex items-center gap-0.5 cursor-pointer"
             >
-              Ajustar Prompt <ArrowUpRight className="h-3.5 w-3.5" />
+              Ajustar Agente IA <ArrowUpRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
